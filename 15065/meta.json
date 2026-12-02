@@ -1,0 +1,30 @@
+{
+ "slug": "15065",
+ "title": "15065 木火土金水 吊坠",
+ "metal": "silver",
+ "source_name": "15065 木火土金水 吊坠 银.jcd",
+ "source_sha256": "1d3e0de5823a282ac47c90a362f27defb43856c0e968af13723f62941e4648d0",
+ "glb_sha256": "e509b2a6cc8319919ebd71e6b4ee071394b3242a3b4a733fe0a68ef4e9999c24",
+ "glb_bytes": 1592872,
+ "geometry": "merge",
+ "size_mm": [
+  19.41,
+  28.13,
+  4.84
+ ],
+ "stones": 53,
+ "updated": "2026-12-03T04:32:20",
+ "notes": [
+  "56 slice components lie outside the File-export bounds (labels/text/helper objects?) and were ignored",
+  "part [19.4, 23.0, 3.2] mm: 19% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
+  "part [19.4, 23.0, 3.2] mm: 4% of its surface missing in File-export -> replaced by slice geometry (voxel 0.035 mm)",
+  "part [9.8, 7.3, 1.6] mm: 5% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
+  "part [9.8, 7.3, 1.6] mm: 4% of its surface missing in File-export -> replaced by slice geometry (voxel 0.035 mm)",
+  "part [4.1, 2.8, 0.7] mm: 7% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
+  "part [4.1, 2.8, 0.7] mm: 4% of its surface missing in File-export -> replaced by slice geometry (voxel 0.035 mm)",
+  "part [4.0, 2.8, 0.7] mm: 8% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
+  "part [4.0, 2.8, 0.7] mm: 5% of its surface missing in File-export -> replaced by slice geometry (voxel 0.035 mm)",
+  "part [8.7, 5.9, 0.1] mm: 20% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
+  "part [8.7, 5.9, 0.1] mm: 12% of its surface missing in File-export -> replaced by slice geometry (voxel 0.035 mm)"
+ ]
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>GLB 3D 查看器 · 本地打开</title>
+<script>self.ModelViewerElement={dracoDecoderLocation:new URL('../vendor/draco/',location.href).href,ktx2TranscoderLocation:new URL('../vendor/none/',location.href).href};</script>
+<script type="module" src="../vendor/model-viewer-4.4.0.min.js"></script>
+<style>
+  html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;color:#222;overscroll-behavior:none}
+  model-viewer{width:100vw;height:100vh;height:100dvh;background:#fff;touch-action:none}
+  .title{position:fixed;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:16px;letter-spacing:.08em;pointer-events:none}
+  .title small{display:block;color:#888;font-size:12px;margin-top:4px;letter-spacing:.02em;max-width:80vw;margin-left:auto;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#999;font-size:12px;pointer-events:none}
+  .btn{position:fixed;bottom:max(46px,calc(env(safe-area-inset-bottom) + 30px));border:1px solid #ddd;background:#fff;border-radius:20px;padding:8px 14px;font-size:13px;color:#444}
+  #reset{right:14px} #pick2{left:14px}
+  #drop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#fff;z-index:5}
+  #drop.hidden{display:none}
+  #drop .box{border:2px dashed #ccc;border-radius:16px;padding:34px 26px;text-align:center;color:#666;max-width:80vw;font-size:14px;line-height:1.7}
+  #drop.over .box{border-color:#999;background:#fafafa}
+  #drop label{display:inline-block;margin-top:10px;border:1px solid #ccc;border-radius:22px;padding:10px 22px;font-size:15px;color:#222;background:#fff}
+  #err{color:#c33;font-size:13px;min-height:1em}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+<model-viewer id="mv" camera-orbit="0deg 85deg auto" camera-controls touch-action="none" interaction-prompt="none"
+  environment-image="neutral" exposure="1.1" shadow-intensity="0.6" shadow-softness="1" tone-mapping="neutral"
+  auto-rotate auto-rotate-delay="2500" rotation-per-second="20deg" interpolation-decay="120" alt="本地 GLB 3D 模型"></model-viewer>
+<div class="title">GLB 3D 查看器<small id="name">文件只在本机打开，不会上传</small></div>
+<div id="drop"><div class="box">
+  <div style="font-size:16px;color:#222">打开一个 .glb 3D 模型</div>
+  <div>手机：点下面按钮，从“文件”里选 .glb<br>电脑：把 .glb 文件拖到这里</div>
+  <label for="f">选择 GLB 文件</label>
+  <div style="font-size:12px;color:#999;margin-top:8px">文件只在你的设备上读取，不会上传到任何服务器</div>
+  <div id="err"></div>
+</div></div>
+<input id="f" type="file" accept=".glb,model/gltf-binary,application/octet-stream">
+<label class="btn" id="pick2" for="f" style="display:none">换一个文件</label>
+<button class="btn" id="reset" style="display:none">复位视角</button>
+<div class="hint" id="hint" style="display:none">单指旋转 · 双指缩放 · 双指拖动平移</div>
+<script>
+  const mv=document.getElementById('mv'), drop=document.getElementById('drop'), err=document.getElementById('err');
+  let url=null;
+  function open(file){
+    if(!file)return;
+    if(!/\.glb$/i.test(file.name)){err.textContent='请选择 .glb 格式的文件';return;}
+    err.textContent='';
+    if(url)URL.revokeObjectURL(url);
+    url=URL.createObjectURL(file);
+    document.getElementById('name').textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB · 仅本机';
+    mv.src=url;
+  }
+  mv.addEventListener('load',()=>{drop.classList.add('hidden');['pick2','reset','hint'].forEach(i=>document.getElementById(i).style.display='');});
+  mv.addEventListener('error',()=>{drop.classList.remove('hidden');err.textContent='打不开这个文件，请确认是有效的 GLB 模型';});
+  document.getElementById('f').addEventListener('change',e=>open(e.target.files[0]));
+  ['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('hidden');drop.classList.add('over');}));
+  ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over');}));
+  addEventListener('drop',e=>open(e.dataTransfer.files[0]));
+  document.getElementById('reset').onclick=()=>{mv.cameraOrbit='0deg 85deg auto';mv.fieldOfView='auto';mv.jumpCameraToGoal?.();};
+</script>
+</body>
+</html>
