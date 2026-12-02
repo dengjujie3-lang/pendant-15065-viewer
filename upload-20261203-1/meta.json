@@ -1,0 +1,22 @@
+{
+ "slug": "upload-20261203-1",
+ "title": "upload-20261203-1",
+ "metal": "silver",
+ "source_name": "upload-20261203-1.jcd",
+ "source_sha256": "c562dfd64b82556122a5f5d412815e96c31a1de2821c1134b44e4aa7e1b7663c",
+ "glb_sha256": "43607bc54cf1c9c454359b3a159fc7c43012ea22b2386b038af3fafda70f5911",
+ "glb_bytes": 467792,
+ "geometry": "merge",
+ "size_mm": [
+  24.3,
+  16.6,
+  37.38
+ ],
+ "stones": 226,
+ "updated": "2026-12-03T04:59:55",
+ "notes": [
+  "JCD contained 4 layout copies of the same pearl ring (typical JewelCAD working views). Published the upright complete copy only (24.3 × 16.6 × 37.4 mm).",
+  "A 15.6 mm sphere was assigned a pearl material; JewelCAD exported it as metal because sphere vertex count exceeds the small-stone threshold (200).",
+  "5 slice-remesh parts were generated but belonged to a damaged layout copy and were not used in the published model. Small paved stones kept the File-export metal (seat holes not boolean-cut in File-export)."
+ ]
+}
