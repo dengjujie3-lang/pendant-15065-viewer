@@ -4,8 +4,8 @@
  "metal": "silver",
  "source_name": "upload-20261203-2.jcd",
  "source_sha256": "543a0dec7e09371494640915793c58f3c1c463be010f77085331967567c14c12",
- "glb_sha256": "2573c69c1aed33e3ed43976c6fc5bab5a115d5bfa3fa06972b07876b269f96e6",
- "glb_bytes": 1495808,
+ "glb_sha256": "7a0a3852c3e755cf6cc783ed79f914ef8f66e8927cba83c04f1c6bd99f431856",
+ "glb_bytes": 1508636,
  "geometry": "merge",
  "size_mm": [
   20.27,
@@ -13,21 +13,10 @@
   31.55
  ],
  "stones": 50,
- "updated": "2026-12-03T05:09:57",
+ "updated": "2026-12-03T05:12:43",
  "notes": [
-  "part [14.0, 16.9, 1.5] mm: File-export disagrees with the cast solid (7% missing, 2% un-cut seat holes/engraving) -> used remeshed slice geometry (voxel 0.035 mm)",
-  "part [9.7, 12.7, 3.2] mm: 56% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [11.6, 10.8, 0.2] mm: 12% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.7, 3.3, 1.3] mm: 45% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.8, 3.4, 1.2] mm: 45% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [15.9, 18.9, 0.1] mm: 9% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.6, 3.2, 0.8] mm: 46% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.6, 3.2, 0.6] mm: 47% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.0, 0.9, 1.6] mm: 5% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.0, 0.9, 1.3] mm: 6% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [2.2, 3.5, 0.2] mm: 46% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.8, 3.4, 0.3] mm: 50% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [1.6, 3.3, 0.3] mm: 51% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)",
-  "part [2.2, 3.5, 0.2] mm: 48% of the cast surface is cut away (seat holes/engraving) but File-export keeps it solid; kept smooth File-export (use --geometry slice for exact cast shape)"
+  "Single complete ring (no extra working-view copies). Size 20.3 × 19.1 × 31.6 mm.",
+  "A 9.7 × 12.7 × 7.5 mm oval center cabochon was given a pearl/cabochon material; JewelCAD exported it as metal because its vertex count exceeds the small-stone threshold (200).",
+  "Halo of 50 small paved stones kept the white-stone material. One thin slice-remesh part (14.0 × 16.9 × 1.5 mm) was kept from auto-merge."
  ]
 }
