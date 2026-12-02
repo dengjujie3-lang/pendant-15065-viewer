@@ -8,19 +8,19 @@
 <script>self.ModelViewerElement={dracoDecoderLocation:new URL('../vendor/draco/',location.href).href,ktx2TranscoderLocation:new URL('../vendor/none/',location.href).href};</script>
 <script type="module" src="../vendor/model-viewer-4.4.0.min.js"></script>
 <style>
-  html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;color:#222;overscroll-behavior:none}
-  model-viewer{width:100vw;height:100vh;height:100dvh;background:#fff;touch-action:none}
-  .title{position:fixed;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:16px;letter-spacing:.08em;pointer-events:none}
-  .title small{display:block;color:#888;font-size:12px;margin-top:4px;letter-spacing:.02em;max-width:80vw;margin-left:auto;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#999;font-size:12px;pointer-events:none}
-  .btn{position:fixed;bottom:max(46px,calc(env(safe-area-inset-bottom) + 30px));border:1px solid #ddd;background:#fff;border-radius:20px;padding:8px 14px;font-size:13px;color:#444}
+  html,body{margin:0;height:100%;background:#027f81;font-family:-apple-system,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;color:#fff;overscroll-behavior:none}
+  model-viewer{width:100vw;height:100vh;height:100dvh;background:#027f81;--poster-color:#027f81;touch-action:none}
+  .title{position:fixed;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:16px;letter-spacing:.08em;pointer-events:none;color:#fff}
+  .title small{display:block;color:rgba(255,255,255,.78);font-size:12px;margin-top:4px;letter-spacing:.02em;max-width:80vw;margin-left:auto;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:12px;pointer-events:none}
+  .btn{position:fixed;bottom:max(46px,calc(env(safe-area-inset-bottom) + 30px));border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.16);border-radius:20px;padding:8px 14px;font-size:13px;color:#fff}
   #reset{right:14px} #pick2{left:14px}
-  #drop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#fff;z-index:5}
+  #drop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#027f81;z-index:5}
   #drop.hidden{display:none}
-  #drop .box{border:2px dashed #ccc;border-radius:16px;padding:34px 26px;text-align:center;color:#666;max-width:80vw;font-size:14px;line-height:1.7}
-  #drop.over .box{border-color:#999;background:#fafafa}
-  #drop label{display:inline-block;margin-top:10px;border:1px solid #ccc;border-radius:22px;padding:10px 22px;font-size:15px;color:#222;background:#fff}
-  #err{color:#c33;font-size:13px;min-height:1em}
+  #drop .box{border:2px dashed rgba(255,255,255,.45);border-radius:16px;padding:34px 26px;text-align:center;color:rgba(255,255,255,.85);max-width:80vw;font-size:14px;line-height:1.7}
+  #drop.over .box{border-color:#fff;background:rgba(255,255,255,.1)}
+  #drop label{display:inline-block;margin-top:10px;border:1px solid rgba(255,255,255,.5);border-radius:22px;padding:10px 22px;font-size:15px;color:#fff;background:rgba(255,255,255,.16)}
+  #err{color:#ffd0d0;font-size:13px;min-height:1em}
   input[type=file]{display:none}
 </style>
 </head>
@@ -30,10 +30,10 @@
   auto-rotate auto-rotate-delay="2500" rotation-per-second="20deg" interpolation-decay="120" alt="本地 GLB 3D 模型"></model-viewer>
 <div class="title">GLB 3D 查看器<small id="name">文件只在本机打开，不会上传</small></div>
 <div id="drop"><div class="box">
-  <div style="font-size:16px;color:#222">打开一个 .glb 3D 模型</div>
+  <div style="font-size:16px;color:#fff">打开一个 .glb 3D 模型</div>
   <div>手机：点下面按钮，从“文件”里选 .glb<br>电脑：把 .glb 文件拖到这里</div>
   <label for="f">选择 GLB 文件</label>
-  <div style="font-size:12px;color:#999;margin-top:8px">文件只在你的设备上读取，不会上传到任何服务器</div>
+  <div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:8px">文件只在你的设备上读取，不会上传到任何服务器</div>
   <div id="err"></div>
 </div></div>
 <input id="f" type="file" accept=".glb,model/gltf-binary,application/octet-stream">
