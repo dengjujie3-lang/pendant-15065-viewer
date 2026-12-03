@@ -4,8 +4,8 @@
  "metal": "silver",
  "source_name": "upload-20261203-3.jcd",
  "source_sha256": "bb7a95e3d987fd6a3c7d6edfbb8fca8a3777f6bd8b976be611bccab6b7c734c5",
- "glb_sha256": "39981a47cabd37fd2a52de17bec000e3c0f1666d1bd6ba234eb335d90aa25b9d",
- "glb_bytes": 1729712,
+ "glb_sha256": "87777f0beae3095228cbcb310b1ef06b39e886f487fecfc714626717cbafe914",
+ "glb_bytes": 1782548,
  "geometry": "merge",
  "size_mm": [
   41.0,
@@ -13,11 +13,12 @@
   15.33
  ],
  "stones": 2,
- "updated": "2026-12-03T15:22:43",
+ "updated": "2026-12-03T16:20:00",
  "notes": [
   "Single complete dragon pendant (no extra working-view copies). Size 41.0 × 53.7 × 15.33 mm.",
   "Center round cabochon (26.2 × 26.3 × 11.5 mm) uses an imperial jadeite green material (base #016201, glossy clearcoat). A small diamond sits on the front and back faces of the cabochon. Metal is the pipeline white metal (银); the JCD names it GoldWhit (white gold).",
   "The cabochon and the two center diamonds were exported as metal because their vertex counts exceed the small-stone threshold (200).",
-  "Viewer background is #027f81 (teal), the pipeline template default."
+  "Viewer background is #027f81 (teal), the pipeline template default.",
+  "Diamonds on the front and back of the cabochon were replaced with faceted 2.3mm round brilliants and a transmissive diamond material (IOR 2.42, transmission 0.7, dispersion 0.5, iridescence 0.45). Metal, jade, teal background and viewer URL unchanged."
  ]
 }

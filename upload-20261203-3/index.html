@@ -37,7 +37,7 @@
 </style>
 </head>
 <body>
-<model-viewer id="mv" src="model.glb?v=39981a47ca" poster="poster.jpg?v=39981a47ca" camera-orbit="0deg 85deg auto" alt="upload-20261203-3 3D 模型"
+<model-viewer id="mv" src="model.glb?v=87777f0bea" poster="poster.jpg?v=87777f0bea" camera-orbit="0deg 85deg auto" alt="upload-20261203-3 3D 模型"
   camera-controls touch-action="none" interaction-prompt="none"
   auto-rotate auto-rotate-delay="2500" rotation-per-second="20deg"
   environment-image="neutral" exposure="1.1" shadow-intensity="0.6" shadow-softness="1"
@@ -64,8 +64,8 @@
   const mv=document.getElementById('mv');
   const TITLE='upload-20261203-3';
   const ORIG={
-    src:'model.glb?v=39981a47ca',
-    poster:'poster.jpg?v=39981a47ca',
+    src:'model.glb?v=87777f0bea',
+    poster:'poster.jpg?v=87777f0bea',
     minOrbit:'auto auto 0.0215m',
     maxOrbit:'auto auto 0.376m'
   };
@@ -84,6 +84,80 @@
     if(METAL_RE.test(n)) return true;
     const mf=m.pbrMetallicRoughness?.metallicFactor;
     return (mf==null?1:mf)>=0.5;
+  }
+
+  const DIAMOND_RE=/diamond|钻石|brilliant|moissanite|cubic.?zircon|\bcz\b|zircon|白钻|碎钻/i;
+  const NOT_DIAMOND_RE=/jade|pearl|珍珠|emerald|ruby|sapphire|cabochon|enamel|coral|turquoise|amber|opal/i;
+  function nearWhite(m){
+    const c=m.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1];
+    const mx=Math.max(c[0],c[1],c[2]), mn=Math.min(c[0],c[1],c[2]);
+    return mx>=0.85 && (mx-mn)<=0.08;
+  }
+  function isDiamond(m){
+    if(!m||isMetal(m)) return false;
+    const n=m.name||'';
+    if(NOT_DIAMOND_RE.test(n)) return false;
+    if(DIAMOND_RE.test(n)) return true;
+    if((m.ior||0)>=2.0) return true;
+    if((m.transmissionFactor||0)>=0.25 && nearWhite(m)) return true;
+    const rough=m.pbrMetallicRoughness?.roughnessFactor;
+    if(nearWhite(m) && (rough==null||rough<=0.08) && (m.ior||1.5)>=1.7) return true;
+    return false;
+  }
+  function threePhysical(m){
+    const out=[];
+    try{
+      for(const s of Object.getOwnPropertySymbols(m)){
+        const v=m[s];
+        if(!v) continue;
+        if(v.isMeshPhysicalMaterial) out.push(v);
+        else if(typeof v.forEach==='function'){
+          v.forEach(x=>{ if(x&&x.isMeshPhysicalMaterial) out.push(x); });
+        }else if(v.value&&v.value.isMeshPhysicalMaterial){
+          out.push(v.value);
+        }
+      }
+    }catch(e){}
+    return out;
+  }
+  const DIAMOND={
+    roughness:0.012, ior:2.42, transmission:0.7, thickness:0.002,
+    attenuation:0.05, specularColor:[2,2,2],
+    iridescence:0.45, iridescenceIor:2.42, iriMin:200, iriMax:400,
+    dispersion:0.5, emissive:[0.05,0.05,0.06]
+  };
+  function applyDiamond(){
+    if(!mv.model) return;
+    for(const m of mv.model.materials||[]){
+      if(!isDiamond(m)) continue;
+      const p=m.pbrMetallicRoughness;
+      p.setBaseColorFactor([1,1,1,1]);
+      p.setMetallicFactor(0);
+      p.setRoughnessFactor(DIAMOND.roughness);
+      if(typeof m.setIor==='function') m.setIor(DIAMOND.ior);
+      if(typeof m.setTransmissionFactor==='function') m.setTransmissionFactor(DIAMOND.transmission);
+      if(typeof m.setThicknessFactor==='function' && !(m.thicknessFactor>0)) m.setThicknessFactor(DIAMOND.thickness);
+      if(typeof m.setAttenuationDistance==='function') m.setAttenuationDistance(DIAMOND.attenuation);
+      if(typeof m.setAttenuationColor==='function') m.setAttenuationColor([1,1,1]);
+      if(typeof m.setSpecularFactor==='function') m.setSpecularFactor(1);
+      if(typeof m.setSpecularColorFactor==='function') m.setSpecularColorFactor(DIAMOND.specularColor);
+      if(typeof m.setIridescenceFactor==='function') m.setIridescenceFactor(DIAMOND.iridescence);
+      if(typeof m.setIridescenceIor==='function') m.setIridescenceIor(DIAMOND.iridescenceIor);
+      if(typeof m.setIridescenceThicknessMinimum==='function') m.setIridescenceThicknessMinimum(DIAMOND.iriMin);
+      if(typeof m.setIridescenceThicknessMaximum==='function') m.setIridescenceThicknessMaximum(DIAMOND.iriMax);
+      if(typeof m.setClearcoatFactor==='function') m.setClearcoatFactor(0);
+      if(typeof m.setDoubleSided==='function') m.setDoubleSided(false);
+      if(typeof m.setEmissiveFactor==='function') m.setEmissiveFactor(DIAMOND.emissive);
+      for(const tm of threePhysical(m)){
+        tm.dispersion=DIAMOND.dispersion;
+        tm.ior=DIAMOND.ior;
+        tm.transmission=DIAMOND.transmission;
+        if(!(tm.thickness>0)) tm.thickness=DIAMOND.thickness;
+        tm.roughness=DIAMOND.roughness;
+        tm.metalness=0;
+        tm.needsUpdate=true;
+      }
+    }
   }
   let currentMetal='white';
   let customFile=null;
@@ -112,7 +186,7 @@
       b.setAttribute('aria-pressed',on?'true':'false');
     });
   }
-  function ready(){ applyMetal(currentMetal); }
+  function ready(){ applyDiamond(); applyMetal(currentMetal); }
   mv.addEventListener('load',ready);
   if(mv.loaded) ready();
   document.querySelector('.metals').addEventListener('click',e=>{
