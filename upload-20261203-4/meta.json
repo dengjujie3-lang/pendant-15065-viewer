@@ -4,8 +4,8 @@
  "metal": "silver",
  "source_name": "upload-20261203-4.jcd",
  "source_sha256": "42f77995981d3663ce74d8b712efcf3e111c2f5188a3a8933df978d99c0aa8f5",
- "glb_sha256": "c913e2894c3f2faaf6dff60bb466f12673940683b2f54f8bd8ce0d2066b9485a",
- "glb_bytes": 713376,
+ "glb_sha256": "0ad846b452feea6522fe968b121f2b2e50df0d6de14733d05f3a9f75a88648a3",
+ "glb_bytes": 741420,
  "geometry": "merge (Boolean-evaluated cast geometry for body/halo/bail)",
  "size_mm": [
   19.09,
@@ -13,12 +13,13 @@
   11.97
  ],
  "stones": 39,
- "updated": "2026-12-03T22:29:14",
+ "updated": "2026-12-03T22:52:01",
  "notes": [
   "JCD contained 3 layout copies of the same oval-cabochon pendant (typical JewelCAD working views). Published the front-facing complete copy only (19.1 × 26.6 × 12.0 mm). Boolean-evaluated cast geometry (hollow petals, open back window) is unchanged.",
   "Stone colours are taken from the JCD part materials, not guessed: Jade (JewelCAD Jade.mtl diffuse sRGB #006400) on the 14.6×13.1×6.0 mm oval cabochon, rendered as translucent imperial jade with clearcoat and volume absorption so the dome reads as deep green, darker at the edges.",
   "J_Blue (JewelCAD J_Blue.mtl diffuse sRGB #0000FF) on 9 faceted stones (8 halo stones in the flower petals + 1 pear at the bail), rendered as sapphire (IOR 1.77, transmission, deep blue).",
   "Diamond on 29 small round melee only, kept as white diamond sparkle material. Eight medium white diamonds that sat on the same halo ring as the J_Blue sapphires (interleaved in the flower petals, including the four corners) were removed as duplicates; each petal now shows only its blue stone. Those eight were already Diamond material in this JCD layout copy (scale 0.75), not from the other working views and not created by the File+Slices merge. A general stone-dedupe step is now in the pipeline (coincident centres within ~0.3× size, preferring the JCD-coloured stone; also drops default-white diamonds on a coloured-gem halo ring while keeping true melee). Metal is GoldWhit (white gold); default swatch is 18K白金. Teal background #027f81.",
-  "Sapphire material was tightened so all 8 halo stones read as solid deep blue from the front (transmission 0.15, volume thickness 1.4 mm, attenuation 0.7 mm, slightly deeper blue, low iridescence, double-sided). The previous high transmission (0.62) and melee-scale thickness made the 4 corner petals look like clear/white diamonds with only a blue rim."
+  "Sapphire material was tightened so all 8 halo stones read as solid deep blue from the front (transmission 0.15, volume thickness 1.4 mm, attenuation 0.7 mm, slightly deeper blue, low iridescence, double-sided). The previous high transmission (0.62) and melee-scale thickness made the 4 corner petals look like clear/white diamonds with only a blue rim.",
+  "Melee diamond seats are now drilled: all 29 small (~0.6–0.8 mm) round diamonds sit in open holes cut from the metal. File-export left those seats solid; Cut-in-Slices had the boolean, but the 0.035 mm voxel remesh plus smoothing closed the tiny holes. Seats were re-cut in Blender by subtracting a 1.06× copy of each melee stone (prongs/beads and the jade bezel left intact). The 9 sapphire petal windows were already present from the earlier large-part slice remesh and were not boolean-cut again."
  ]
 }
