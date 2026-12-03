@@ -4,21 +4,20 @@
  "metal": "silver",
  "source_name": "upload-20261203-4.jcd",
  "source_sha256": "42f77995981d3663ce74d8b712efcf3e111c2f5188a3a8933df978d99c0aa8f5",
- "glb_sha256": "0e51317493ca00c38c9570b36865a76e8853d707f7755e0d955043c3cc52efd7",
- "glb_bytes": 714840,
+ "glb_sha256": "6d60503dc7b8dae4d50d32ccf39a763a7b5cb3be802af37829b6a5fd1dab220d",
+ "glb_bytes": 718452,
  "geometry": "merge (Boolean-evaluated cast geometry for body/halo/bail)",
  "size_mm": [
   19.09,
   26.51,
   11.97
  ],
- "stones": 46,
- "updated": "2026-12-03T18:25:54",
+ "stones": 47,
+ "updated": "2026-12-03T21:45:10",
  "notes": [
-  "JCD contained 3 layout copies of the same oval-cabochon pendant (typical JewelCAD working views). Published the front-facing complete copy only (19.1 × 26.5 × 12.0 mm).",
-  "Center oval cabochon (14.6 × 13.1 × 6.0 mm) uses imperial jadeite green (base #016201, glossy clearcoat). 45 already-faceted melee/halo/bail diamonds (typical 41-vert JewelCAD cuts) kept their geometry and received the transmissive diamond material (IOR 2.42, transmission 0.7, dispersion 0.5, iridescence 0.45).",
-  "The cabochon was exported as metal because its vertex count exceeds the small-stone threshold (200). Metal is the pipeline white metal (银); the JCD names it GoldWhit (white gold). Default swatch is 18K白金.",
-  "Viewer background is #027f81 (teal), the pipeline template default.",
-  "Boolean fix 2026-12-03: File-export keeps the un-cut solids (Boolean subtractions lost). The body (17.3x18.8 mm), halo/bail (25.1x10.3 mm) and a 6 mm part were rebuilt from JewelCAD cut-in-slices geometry, which is the Boolean-evaluated cast shape (hollow petals, open back window, seat cavities). No cutter solid remains. Jade, 45 diamonds, white gold default unchanged."
+  "JCD contained 3 layout copies of the same oval-cabochon pendant (typical JewelCAD working views). Published the front-facing complete copy only (19.1 × 26.6 × 12.0 mm). Boolean-evaluated cast geometry (hollow petals, open back window) is unchanged.",
+  "Stone colours are taken from the JCD part materials, not guessed: Jade (JewelCAD Jade.mtl diffuse sRGB #006400) on the 14.6×13.1×6.0 mm oval cabochon, rendered as translucent imperial jade with clearcoat and volume absorption so the dome reads as deep green, darker at the edges.",
+  "J_Blue (JewelCAD J_Blue.mtl diffuse sRGB #0000FF) on 9 faceted stones (8 halo stones in the flower petals + 1 pear at the bail), rendered as sapphire (IOR 1.77, transmission, deep blue).",
+  "Diamond on 37 small round melee, kept as white diamond sparkle material. Metal is GoldWhit (white gold); default swatch is 18K白金. Teal background #027f81."
  ]
 }

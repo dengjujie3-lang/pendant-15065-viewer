@@ -37,11 +37,11 @@
 </style>
 </head>
 <body>
-<model-viewer id="mv" src="model.glb?v=0e51317493" poster="poster.jpg?v=0e51317493" camera-orbit="0deg 85deg auto" alt="upload-20261203-4 3D 模型"
+<model-viewer id="mv" src="model.glb?v=6d60503dc7" poster="poster.jpg?v=6d60503dc7" camera-orbit="0deg 85deg auto" alt="upload-20261203-4 3D 模型"
   camera-controls touch-action="none" interaction-prompt="none"
   auto-rotate auto-rotate-delay="2500" rotation-per-second="20deg"
   environment-image="neutral" exposure="1.1" shadow-intensity="0.6" shadow-softness="1"
-  tone-mapping="neutral" min-camera-orbit="auto auto 0.0106m" max-camera-orbit="auto auto 0.186m"
+  tone-mapping="neutral" min-camera-orbit="auto auto 0.0076m" max-camera-orbit="auto auto 0.133m"
   interpolation-decay="120">
   <div class="bar" slot="progress-bar"><div id="pb"></div></div>
 </model-viewer>
@@ -64,10 +64,10 @@
   const mv=document.getElementById('mv');
   const TITLE='upload-20261203-4';
   const ORIG={
-    src:'model.glb?v=0e51317493',
-    poster:'poster.jpg?v=0e51317493',
-    minOrbit:'auto auto 0.0106m',
-    maxOrbit:'auto auto 0.186m'
+    src:'model.glb?v=6d60503dc7',
+    poster:'poster.jpg?v=6d60503dc7',
+    minOrbit:'auto auto 0.0076m',
+    maxOrbit:'auto auto 0.133m'
   };
   const METALS={
     gold:{label:'18K黄金', color:[255/255,201/255,74/255,1], roughness:0.07},
@@ -76,7 +76,7 @@
   };
   const origRough=new WeakMap();
   const METAL_RE=/^(silver925|gold18k|goldwhit|goldwhite|whitegold|rosegold|platinum|metal)/i;
-  const STONE_RE=/^(imperialjade|jade|diamond|pearl|whitestone|stone|gem|cabochon)/i;
+  const STONE_RE=/^(imperialjade|jade|diamond|sapphire|ruby|emerald|pearl|whitestone|stone|gem|cabochon)/i;
   const matName=m=>(m.name||'').split('.')[0];
   function isMetal(m){
     const n=matName(m);
