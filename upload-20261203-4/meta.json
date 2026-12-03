@@ -1,0 +1,23 @@
+{
+ "slug": "upload-20261203-4",
+ "title": "upload-20261203-4",
+ "metal": "silver",
+ "source_name": "upload-20261203-4.jcd",
+ "source_sha256": "42f77995981d3663ce74d8b712efcf3e111c2f5188a3a8933df978d99c0aa8f5",
+ "glb_sha256": "a50c933073904a90d6bb4bc3bcd57c24240adb8ce171ca78ffa0fd74e07b8f47",
+ "glb_bytes": 472012,
+ "geometry": "merge",
+ "size_mm": [
+  19.09,
+  26.51,
+  11.97
+ ],
+ "stones": 46,
+ "updated": "2026-12-03T17:05:00",
+ "notes": [
+  "JCD contained 3 layout copies of the same oval-cabochon pendant (typical JewelCAD working views). Published the front-facing complete copy only (19.1 × 26.5 × 12.0 mm).",
+  "Center oval cabochon (14.6 × 13.1 × 6.0 mm) uses imperial jadeite green (base #016201, glossy clearcoat). 45 already-faceted melee/halo/bail diamonds (typical 41-vert JewelCAD cuts) kept their geometry and received the transmissive diamond material (IOR 2.42, transmission 0.7, dispersion 0.5, iridescence 0.45).",
+  "The cabochon was exported as metal because its vertex count exceeds the small-stone threshold (200). Metal is the pipeline white metal (银); the JCD names it GoldWhit (white gold). Default swatch is 18K白金.",
+  "Viewer background is #027f81 (teal), the pipeline template default."
+ ]
+}
