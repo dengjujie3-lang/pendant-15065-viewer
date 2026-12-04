@@ -4,61 +4,409 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>GLB 3D 查看器 · 本地打开</title>
+<title>3D 查看器 · 本地打开</title>
 <script>self.ModelViewerElement={dracoDecoderLocation:new URL('../vendor/draco/',location.href).href,ktx2TranscoderLocation:new URL('../vendor/none/',location.href).href};</script>
 <script type="module" src="../vendor/model-viewer-4.4.0.min.js"></script>
 <style>
   html,body{margin:0;height:100%;background:#027f81;font-family:-apple-system,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;color:#fff;overscroll-behavior:none}
   model-viewer{width:100vw;height:100vh;height:100dvh;background:#027f81;--poster-color:#027f81;touch-action:none}
-  .title{position:fixed;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:16px;letter-spacing:.08em;pointer-events:none;color:#fff}
+  .title{position:fixed;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:16px;letter-spacing:.08em;pointer-events:none;color:#fff;z-index:2}
   .title small{display:block;color:rgba(255,255,255,.78);font-size:12px;margin-top:4px;letter-spacing:.02em;max-width:80vw;margin-left:auto;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hint{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:12px;pointer-events:none}
-  .btn{position:fixed;bottom:max(46px,calc(env(safe-area-inset-bottom) + 30px));border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.16);border-radius:20px;padding:8px 14px;font-size:13px;color:#fff}
-  #reset{right:14px} #pick2{left:14px}
+  .hint{position:fixed;bottom:max(132px,calc(env(safe-area-inset-bottom) + 116px));left:16px;right:16px;text-align:center;color:rgba(255,255,255,.7);font-size:12px;pointer-events:none;z-index:2;white-space:nowrap}
+  .actions{position:fixed;right:14px;bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px));display:none;flex-direction:column;align-items:flex-end;gap:8px;z-index:3}
+  body.has-model .actions{display:flex}
+  .btn{border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.16);border-radius:20px;padding:8px 14px;font-size:13px;color:#fff;font-family:inherit;line-height:1.2;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
   #drop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#027f81;z-index:5}
   #drop.hidden{display:none}
   #drop .box{border:2px dashed rgba(255,255,255,.45);border-radius:16px;padding:34px 26px;text-align:center;color:rgba(255,255,255,.85);max-width:80vw;font-size:14px;line-height:1.7}
   #drop.over .box{border-color:#fff;background:rgba(255,255,255,.1)}
   #drop label{display:inline-block;margin-top:10px;border:1px solid rgba(255,255,255,.5);border-radius:22px;padding:10px 22px;font-size:15px;color:#fff;background:rgba(255,255,255,.16)}
-  #err{color:#ffd0d0;font-size:13px;min-height:1em}
+  #err{color:#ffd0d0;font-size:13px;min-height:1em;margin-top:8px}
   input[type=file]{display:none}
+  .metals{position:fixed;left:10px;bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px));display:none;gap:2px;padding:4px 6px 6px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.28);border-radius:20px;z-index:3;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .metals.show{display:flex}
+  .swatch{appearance:none;-webkit-appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:52px;min-height:56px;padding:6px 4px 2px;border:0;background:transparent;color:#fff;font-size:11px;letter-spacing:.04em;font-family:inherit;line-height:1;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .swatch .dot{display:block;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.5);box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .swatch[data-metal="gold"] .dot{background:#FFC94A}
+  .swatch[data-metal="white"] .dot{background:#E8E8EA}
+  .swatch[data-metal="rose"] .dot{background:#E98C78}
+  .swatch.is-on .dot{border-color:#fff;box-shadow:0 0 0 2px #fff,0 1px 3px rgba(0,0,0,.25)}
+  #dropOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,127,129,.88);z-index:30;pointer-events:none}
+  #dropOverlay.show{display:flex}
+  #dropOverlay .box{border:2px dashed rgba(255,255,255,.7);border-radius:16px;padding:28px 24px;text-align:center;max-width:80vw;font-size:16px;line-height:1.7;color:#fff}
+  #dropOverlay .box small{display:block;margin-top:8px;font-size:13px;color:rgba(255,255,255,.8)}
 </style>
 </head>
 <body>
 <model-viewer id="mv" camera-orbit="0deg 85deg auto" camera-controls touch-action="none" interaction-prompt="none"
   environment-image="neutral" exposure="1.1" shadow-intensity="0.6" shadow-softness="1" tone-mapping="neutral"
-  auto-rotate auto-rotate-delay="2500" rotation-per-second="20deg" interpolation-decay="120" alt="本地 GLB 3D 模型"></model-viewer>
-<div class="title">GLB 3D 查看器<small id="name">文件只在本机打开，不会上传</small></div>
+  auto-rotate auto-rotate-delay="2500" rotation-per-second="20deg" interpolation-decay="120" alt="本地 3D 模型"></model-viewer>
+<div class="title">3D 查看器<small id="name">文件只在本机打开，不会上传</small></div>
 <div id="drop"><div class="box">
-  <div style="font-size:16px;color:#fff">打开一个 .glb 3D 模型</div>
-  <div>手机：点下面按钮，从“文件”里选 .glb<br>电脑：把 .glb 文件拖到这里</div>
-  <label for="f">选择 GLB 文件</label>
+  <div style="font-size:16px;color:#fff">打开一个 3D 模型</div>
+  <div>手机：点下面按钮，从“文件”里选文件<br>电脑：把文件拖到这里</div>
+  <div>支持 GLB / GLTF / STL / OBJ · 仅本机读取</div>
+  <label for="f">选择文件</label>
   <div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:8px">文件只在你的设备上读取，不会上传到任何服务器</div>
   <div id="err"></div>
 </div></div>
-<input id="f" type="file" accept=".glb,model/gltf-binary,application/octet-stream">
-<label class="btn" id="pick2" for="f" style="display:none">换一个文件</label>
-<button class="btn" id="reset" style="display:none">复位视角</button>
+<input id="f" type="file" accept=".glb,.gltf,.stl,.obj,.jcd,model/gltf-binary,model/gltf+json">
+<nav class="metals" id="metals" aria-label="选择金属颜色">
+  <button type="button" class="swatch" data-metal="gold" aria-pressed="false" aria-label="18K黄金"><span class="dot"></span><span>黄金</span></button>
+  <button type="button" class="swatch is-on" data-metal="white" aria-pressed="true" aria-label="18K白金"><span class="dot"></span><span>白金</span></button>
+  <button type="button" class="swatch" data-metal="rose" aria-pressed="false" aria-label="18K玫瑰金"><span class="dot"></span><span>玫瑰金</span></button>
+</nav>
+<div class="actions">
+  <label class="btn" id="pick2" for="f">换一个文件</label>
+  <button type="button" class="btn" id="reset">复位视角</button>
+</div>
 <div class="hint" id="hint" style="display:none">单指旋转 · 双指缩放 · 双指拖动平移</div>
+<div id="dropOverlay"><div class="box">松开即可在本机打开<small>不会上传 · 支持 GLB / GLTF / STL / OBJ</small></div></div>
 <script>
   const mv=document.getElementById('mv'), drop=document.getElementById('drop'), err=document.getElementById('err');
-  let url=null;
-  function open(file){
-    if(!file)return;
-    if(!/\.glb$/i.test(file.name)){err.textContent='请选择 .glb 格式的文件';return;}
-    err.textContent='';
-    if(url)URL.revokeObjectURL(url);
-    url=URL.createObjectURL(file);
-    document.getElementById('name').textContent=file.name+' · '+(file.size/1048576).toFixed(1)+' MB · 仅本机';
-    mv.src=url;
+  const JCD_MSG='JCD 需要先发给我转换成 GLB，或在 JewelCAD 里用「文件 > 导出」输出 STL 后再拖入。网页无法直接打开 JCD（JewelCAD 本身也不能导出 GLB）。';
+  const METALS={
+    gold:{label:'18K黄金', color:[255/255,201/255,74/255,1], roughness:0.07},
+    white:{label:'18K白金', color:[232/255,232/255,234/255,1]},
+    rose:{label:'18K玫瑰金', color:[233/255,140/255,120/255,1]}
+  };
+  const origRough=new WeakMap();
+  const METAL_RE=/^(silver925|gold18k|goldwhit|goldwhite|whitegold|rosegold|platinum|metal)/i;
+  const STONE_RE=/^(mainstone|imperialjade|jade|diamond|sapphire|ruby|emerald|pearl|whitestone|stone|gem|cabochon)/i;
+  // second metal family written by the converter (e.g. yellow parts on a white-gold piece): keeps its own colour
+  const ALT_METAL_RE=/^metalalt/i;
+  function isMainMetal(m){ return isMetal(m) && !ALT_METAL_RE.test(m.name||''); }
+  const matName=m=>(m.name||'').split('.')[0];
+  function isMetal(m){
+    const n=matName(m);
+    if(STONE_RE.test(n)) return false;
+    if(METAL_RE.test(n)) return true;
+    const mf=m.pbrMetallicRoughness?.metallicFactor;
+    return (mf==null?1:mf)>=0.5;
   }
-  mv.addEventListener('load',()=>{drop.classList.add('hidden');['pick2','reset','hint'].forEach(i=>document.getElementById(i).style.display='');});
-  mv.addEventListener('error',()=>{drop.classList.remove('hidden');err.textContent='打不开这个文件，请确认是有效的 GLB 模型';});
-  document.getElementById('f').addEventListener('change',e=>open(e.target.files[0]));
-  ['dragenter','dragover'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('hidden');drop.classList.add('over');}));
-  ['dragleave','drop'].forEach(t=>addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over');}));
-  addEventListener('drop',e=>open(e.dataTransfer.files[0]));
+
+  const DIAMOND_RE=/diamond|钻石|brilliant|moissanite|cubic.?zircon|\bcz\b|zircon|白钻|碎钻/i;
+  const NOT_DIAMOND_RE=/jade|pearl|珍珠|emerald|ruby|sapphire|cabochon|enamel|coral|turquoise|amber|opal/i;
+  function nearWhite(m){
+    const c=m.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1];
+    const mx=Math.max(c[0],c[1],c[2]), mn=Math.min(c[0],c[1],c[2]);
+    return mx>=0.85 && (mx-mn)<=0.08;
+  }
+  function isDiamond(m){
+    if(!m||isMetal(m)) return false;
+    const n=m.name||'';
+    if(NOT_DIAMOND_RE.test(n)) return false;
+    if(DIAMOND_RE.test(n)) return true;
+    if((m.ior||0)>=2.0) return true;
+    if((m.transmissionFactor||0)>=0.25 && nearWhite(m)) return true;
+    const rough=m.pbrMetallicRoughness?.roughnessFactor;
+    if(nearWhite(m) && (rough==null||rough<=0.08) && (m.ior||1.5)>=1.7) return true;
+    return false;
+  }
+  function threePhysical(m){
+    const out=[];
+    try{
+      for(const s of Object.getOwnPropertySymbols(m)){
+        const v=m[s];
+        if(!v) continue;
+        if(v.isMeshPhysicalMaterial) out.push(v);
+        else if(typeof v.forEach==='function'){
+          v.forEach(x=>{ if(x&&x.isMeshPhysicalMaterial) out.push(x); });
+        }else if(v.value&&v.value.isMeshPhysicalMaterial){
+          out.push(v.value);
+        }
+      }
+    }catch(e){}
+    return out;
+  }
+  const DIAMOND={
+    roughness:0.012, ior:2.42, transmission:0.7, thickness:0.002,
+    attenuation:0.05, specularColor:[2,2,2],
+    iridescence:0.45, iridescenceIor:2.42, iriMin:200, iriMax:400,
+    dispersion:0.5, emissive:[0.05,0.05,0.06]
+  };
+  function applyDiamond(){
+    if(!mv.model) return;
+    for(const m of mv.model.materials||[]){
+      if(!isDiamond(m)) continue;
+      const p=m.pbrMetallicRoughness;
+      p.setBaseColorFactor([1,1,1,1]);
+      p.setMetallicFactor(0);
+      p.setRoughnessFactor(DIAMOND.roughness);
+      if(typeof m.setIor==='function') m.setIor(DIAMOND.ior);
+      if(typeof m.setTransmissionFactor==='function') m.setTransmissionFactor(DIAMOND.transmission);
+      if(typeof m.setThicknessFactor==='function' && !(m.thicknessFactor>0)) m.setThicknessFactor(DIAMOND.thickness);
+      if(typeof m.setAttenuationDistance==='function') m.setAttenuationDistance(DIAMOND.attenuation);
+      if(typeof m.setAttenuationColor==='function') m.setAttenuationColor([1,1,1]);
+      if(typeof m.setSpecularFactor==='function') m.setSpecularFactor(1);
+      if(typeof m.setSpecularColorFactor==='function') m.setSpecularColorFactor(DIAMOND.specularColor);
+      if(typeof m.setIridescenceFactor==='function') m.setIridescenceFactor(DIAMOND.iridescence);
+      if(typeof m.setIridescenceIor==='function') m.setIridescenceIor(DIAMOND.iridescenceIor);
+      if(typeof m.setIridescenceThicknessMinimum==='function') m.setIridescenceThicknessMinimum(DIAMOND.iriMin);
+      if(typeof m.setIridescenceThicknessMaximum==='function') m.setIridescenceThicknessMaximum(DIAMOND.iriMax);
+      if(typeof m.setClearcoatFactor==='function') m.setClearcoatFactor(0);
+      if(typeof m.setDoubleSided==='function') m.setDoubleSided(false);
+      if(typeof m.setEmissiveFactor==='function') m.setEmissiveFactor(DIAMOND.emissive);
+      for(const tm of threePhysical(m)){
+        tm.dispersion=DIAMOND.dispersion;
+        tm.ior=DIAMOND.ior;
+        tm.transmission=DIAMOND.transmission;
+        if(!(tm.thickness>0)) tm.thickness=DIAMOND.thickness;
+        tm.roughness=DIAMOND.roughness;
+        tm.metalness=0;
+        tm.needsUpdate=true;
+      }
+    }
+  }
+  let currentMetal='white';
+  // On load the GLB's own colours are kept (each mesh has the material the converter derived from the JCD); only the UI is set to the
+  // swatch closest to the main metal. Clicking a swatch recolours the main metal family only - stones / alt metal keep their colour.
+  function markMetal(key){
+    const spec=METALS[key]; if(!spec) return; currentMetal=key;
+    const nm=document.getElementById('name');
+    if(nm && nm.dataset.file) nm.textContent=nm.dataset.file+' · '+spec.label+' · 仅本机';
+    document.querySelectorAll('.swatch').forEach(b=>{ const on=b.dataset.metal===key; b.classList.toggle('is-on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
+  }
+  function detectMetal(){
+    let best='white', bd=1e9;
+    const m=(mv.model?.materials||[]).find(isMainMetal); if(!m) return best;
+    const c=m.pbrMetallicRoughness.baseColorFactor;
+    for(const [k,v] of Object.entries(METALS)){ const d=(c[0]-v.color[0])**2+(c[1]-v.color[1])**2+(c[2]-v.color[2])**2; if(d<bd){bd=d;best=k;} }
+    return best;
+  }
+  function applyColoredStones(){
+    for(const m of mv.model?.materials||[]){
+      if(!/^mainstone/i.test(m.name||'')) continue;   // coloured main stone (JCD library colour): glossy, non-metal, own colour
+      const p=m.pbrMetallicRoughness; p.setMetallicFactor(0); p.setRoughnessFactor(Math.min(p.roughnessFactor??0.15,0.15));
+      for(const tm of threePhysical(m)){ tm.metalness=0; tm.clearcoat=1; tm.clearcoatRoughness=0.04; tm.needsUpdate=true; }
+    }
+  }
+  function applyMetal(key){
+    const spec=METALS[key]; if(!spec||!mv.model) return;
+    currentMetal=key;
+    for(const m of mv.model.materials||[]){
+      if(!isMainMetal(m)) continue;
+      const p=m.pbrMetallicRoughness;
+      if(!origRough.has(m)) origRough.set(m, p.roughnessFactor);
+      p.setBaseColorFactor(spec.color);
+      p.setMetallicFactor(1);
+      p.setRoughnessFactor(spec.roughness!=null?spec.roughness:origRough.get(m));
+      if(typeof m.setEmissiveFactor==='function') m.setEmissiveFactor([0,0,0]);
+    }
+    const nm=document.getElementById('name');
+    if(nm && nm.dataset.file){
+      nm.textContent=nm.dataset.file+' · '+spec.label+' · 仅本机';
+    }
+    document.querySelectorAll('.swatch').forEach(b=>{
+      const on=b.dataset.metal===key;
+      b.classList.toggle('is-on',on);
+      b.setAttribute('aria-pressed',on?'true':'false');
+    });
+  }
+
+  let url=null;
+  function extOf(name){ const m=/\.([a-z0-9]+)$/i.exec(name||''); return m?m[1].toLowerCase():''; }
+  async function open(file){
+    if(!file)return;
+    const ext=extOf(file.name);
+    if(ext==='jcd' || ext==='bak'){ err.textContent=JCD_MSG; return; }
+    try{
+      let blob=file, type=file.type;
+      if(ext==='stl'){ blob=new Blob([stlToGlb(await file.arrayBuffer())],{type:'model/gltf-binary'}); }
+      else if(ext==='obj'){ blob=new Blob([objToGlb(await file.text())],{type:'model/gltf-binary'}); }
+      else if(ext!=='glb' && ext!=='gltf'){
+        err.textContent='暂不支持这个格式。请拖入 GLB、GLTF、STL 或 OBJ。JCD 需要先转换成 GLB。';
+        return;
+      }
+      err.textContent='';
+      if(url)URL.revokeObjectURL(url);
+      url=URL.createObjectURL(blob);
+      const fileLabel=file.name+' · '+(file.size/1048576).toFixed(1)+' MB';
+      document.getElementById('name').dataset.file=fileLabel;
+      document.getElementById('name').textContent=fileLabel+' · 仅本机';
+      currentMetal='white';
+      mv.src=url;
+    }catch(e){
+      err.textContent='打不开这个文件：'+(e&&e.message?e.message:'请确认格式有效');
+    }
+  }
+  mv.addEventListener('load',()=>{
+    drop.classList.add('hidden');
+    document.body.classList.add('has-model');
+    document.getElementById('hint').style.display='';
+    document.getElementById('metals').classList.add('show');
+    applyDiamond();
+    applyColoredStones();
+    markMetal(detectMetal());
+  });
+  mv.addEventListener('error',()=>{
+    const already=document.body.classList.contains('has-model');
+    if(!already) drop.classList.remove('hidden');
+    err.textContent='打不开这个文件，请确认是有效的 3D 模型（GLB 最稳妥）。若是 GLTF，请改用把资源打在一起的 GLB。';
+  });
+  document.getElementById('f').addEventListener('change',e=>{ open(e.target.files[0]); e.target.value=''; });
+  const overlay=document.getElementById('dropOverlay');
+  let dragDepth=0;
+  function hasFiles(e){ return e.dataTransfer && [...(e.dataTransfer.types||[])].includes('Files'); }
+  addEventListener('dragenter',e=>{
+    if(!hasFiles(e))return; e.preventDefault(); dragDepth++;
+    if(document.body.classList.contains('has-model')) overlay.classList.add('show');
+    else { drop.classList.remove('hidden'); drop.classList.add('over'); }
+  });
+  addEventListener('dragover',e=>{ if(!hasFiles(e))return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; });
+  addEventListener('dragleave',e=>{
+    e.preventDefault(); dragDepth=Math.max(0,dragDepth-1);
+    if(dragDepth===0){ overlay.classList.remove('show'); drop.classList.remove('over'); }
+  });
+  addEventListener('drop',e=>{
+    e.preventDefault(); dragDepth=0; overlay.classList.remove('show'); drop.classList.remove('over');
+    open(e.dataTransfer&&e.dataTransfer.files[0]);
+  });
   document.getElementById('reset').onclick=()=>{mv.cameraOrbit='0deg 85deg auto';mv.fieldOfView='auto';mv.jumpCameraToGoal?.();};
+  document.getElementById('metals').addEventListener('click',e=>{const b=e.target.closest('.swatch'); if(b) applyMetal(b.dataset.metal);});
+
+  function packGlb(positions, normals, indices){
+    if(!positions.length || !indices.length) throw new Error('模型是空的');
+    // if dimensions look like millimeters, scale to meters
+    let max=0; for(let i=0;i<positions.length;i++) max=Math.max(max, Math.abs(positions[i]));
+    if(max>2){ const s=0.001; for(let i=0;i<positions.length;i++) positions[i]*=s; }
+    const pos=new Float32Array(positions);
+    const nrm=new Float32Array(normals);
+    const idx=indices.length>65535?new Uint32Array(indices):new Uint16Array(indices);
+    const pad=n=>(n+3)&~3;
+    const posOff=0, nrmOff=pad(pos.byteLength), idxOff=pad(nrmOff+nrm.byteLength);
+    const binLen=pad(idxOff+idx.byteLength);
+    const bin=new ArrayBuffer(binLen);
+    new Float32Array(bin, posOff, pos.length).set(pos);
+    new Float32Array(bin, nrmOff, nrm.length).set(nrm);
+    if(idx instanceof Uint32Array) new Uint32Array(bin, idxOff, idx.length).set(idx);
+    else new Uint16Array(bin, idxOff, idx.length).set(idx);
+    const json={
+      asset:{version:'2.0', generator:'jcd2viewer-local'},
+      scene:0, scenes:[{nodes:[0]}],
+      nodes:[{mesh:0, name:'Metal'}],
+      meshes:[{name:'Metal', primitives:[{attributes:{POSITION:0, NORMAL:1}, indices:2, material:0}]}],
+      materials:[{name:'Metal', pbrMetallicRoughness:{baseColorFactor:[0.9098,0.9098,0.9176,1], metallicFactor:1, roughnessFactor:0.1}}],
+      accessors:[
+        {bufferView:0, componentType:5126, count:pos.length/3, type:'VEC3', min:[0,0,0], max:[0,0,0]},
+        {bufferView:1, componentType:5126, count:nrm.length/3, type:'VEC3'},
+        {bufferView:2, componentType:idx instanceof Uint32Array?5125:5123, count:idx.length, type:'SCALAR'}
+      ],
+      bufferViews:[
+        {buffer:0, byteOffset:posOff, byteLength:pos.byteLength, target:34962},
+        {buffer:0, byteOffset:nrmOff, byteLength:nrm.byteLength, target:34962},
+        {buffer:0, byteOffset:idxOff, byteLength:idx.byteLength, target:34963}
+      ],
+      buffers:[{byteLength:binLen}]
+    };
+    // min/max with spread on large meshes is slow; compute properly
+    let min=[Infinity,Infinity,Infinity], maxv=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<pos.length;i+=3){
+      for(let k=0;k<3;k++){ const v=pos[i+k]; if(v<min[k])min[k]=v; if(v>maxv[k])maxv[k]=v; }
+    }
+    json.accessors[0].min=min; json.accessors[0].max=maxv;
+    let jsonStr=JSON.stringify(json);
+    const jsonPad=pad(jsonStr.length)-jsonStr.length;
+    jsonStr+=' '.repeat(jsonPad);
+    const jsonLen=jsonStr.length;
+    const total=12+8+jsonLen+8+binLen;
+    const out=new ArrayBuffer(total);
+    const w=new DataView(out);
+    const u8=new Uint8Array(out);
+    const enc=new TextEncoder();
+    w.setUint32(0,0x46546C67,true); w.setUint32(4,2,true); w.setUint32(8,total,true);
+    w.setUint32(12,jsonLen,true); w.setUint32(16,0x4E4F534A,true);
+    u8.set(enc.encode(jsonStr),20);
+    const binHeader=20+jsonLen;
+    w.setUint32(binHeader,binLen,true); w.setUint32(binHeader+4,0x004E4942,true);
+    u8.set(new Uint8Array(bin), binHeader+8);
+    return out;
+  }
+
+  function stlToGlb(buf){
+    const u8=new Uint8Array(buf);
+    const dv=new DataView(buf);
+    let positions=[], indices=[], isAscii=false;
+    if(buf.byteLength>=84){
+      const n=dv.getUint32(80,true);
+      const looksBinary=84+n*50===buf.byteLength || (n>0 && n<1e8 && 84+n*50<=buf.byteLength);
+      const head=new TextDecoder('latin1').decode(u8.subarray(0,5));
+      isAscii=head.toLowerCase()==='solid' && !looksBinary;
+    }
+    if(isAscii){
+      const text=new TextDecoder('utf-8',{fatal:false}).decode(u8);
+      const re=/vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/g;
+      const verts=[]; let m;
+      while((m=re.exec(text))) verts.push(+m[1],+m[2],+m[3]);
+      if(verts.length<9 || verts.length%9) throw new Error('ASCII STL 不完整');
+      positions=verts;
+      for(let i=0;i<verts.length/3;i++) indices.push(i);
+    }else{
+      if(buf.byteLength<84) throw new Error('STL 太小');
+      const n=dv.getUint32(80,true);
+      if(84+n*50>buf.byteLength) throw new Error('二进制 STL 不完整');
+      positions=new Array(n*9); indices=new Array(n*3);
+      for(let i=0;i<n;i++){
+        const o=84+i*50+12;
+        for(let k=0;k<9;k++) positions[i*9+k]=dv.getFloat32(o+k*4,true);
+        indices[i*3]=i*3; indices[i*3+1]=i*3+1; indices[i*3+2]=i*3+2;
+      }
+    }
+    const normals=faceNormals(positions, indices);
+    return packGlb(positions, normals, indices);
+  }
+
+  function objToGlb(text){
+    const vs=[], vns=[], positions=[], normals=[], indices=[];
+    const lines=text.split(/\r?\n/);
+    for(let line of lines){
+      const c=line.indexOf('#'); if(c>=0) line=line.slice(0,c);
+      line=line.trim(); if(!line) continue;
+      const p=line.split(/\s+/); const tag=p[0];
+      if(tag==='v' && p.length>=4) vs.push([+p[1],+p[2],+p[3]]);
+      else if(tag==='vn' && p.length>=4) vns.push([+p[1],+p[2],+p[3]]);
+      else if(tag==='f' && p.length>=4){
+        const pts=p.slice(1).map(s=>{
+          const a=s.split('/');
+          const vi=parseInt(a[0],10); const vni=a[2]?parseInt(a[2],10):0;
+          return {vi:vi<0?vs.length+vi:vi-1, vni:vni?(vni<0?vns.length+vni:vni-1):-1};
+        });
+        for(let i=1;i<pts.length-1;i++){
+          const tri=[pts[0],pts[i],pts[i+1]];
+          for(const t of tri){
+            const v=vs[t.vi]; if(!v) throw new Error('OBJ 顶点索引无效');
+            positions.push(v[0],v[1],v[2]);
+            if(t.vni>=0 && vns[t.vni]){ const n=vns[t.vni]; normals.push(n[0],n[1],n[2]); }
+            else normals.push(0,0,0);
+            indices.push(indices.length);
+          }
+        }
+      }
+    }
+    if(!positions.length) throw new Error('OBJ 里没有面');
+    const need=normals.every((v,i)=>v===0);
+    const nrm=need?faceNormals(positions, indices):normals;
+    return packGlb(positions, nrm, indices);
+  }
+
+  function faceNormals(pos, idx){
+    const n=new Array(pos.length).fill(0);
+    for(let i=0;i<idx.length;i+=3){
+      const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+      const x1=pos[b]-pos[a], y1=pos[b+1]-pos[a+1], z1=pos[b+2]-pos[a+2];
+      const x2=pos[c]-pos[a], y2=pos[c+1]-pos[a+1], z2=pos[c+2]-pos[a+2];
+      let nx=y1*z2-z1*y2, ny=z1*x2-x1*z2, nz=x1*y2-y1*x2;
+      const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
+      n[a]+=nx; n[a+1]+=ny; n[a+2]+=nz;
+      n[b]+=nx; n[b+1]+=ny; n[b+2]+=nz;
+      n[c]+=nx; n[c+1]+=ny; n[c+2]+=nz;
+    }
+    for(let i=0;i<n.length;i+=3){
+      const l=Math.hypot(n[i],n[i+1],n[i+2])||1;
+      n[i]/=l; n[i+1]/=l; n[i+2]/=l;
+    }
+    return n;
+  }
 </script>
 </body>
 </html>
