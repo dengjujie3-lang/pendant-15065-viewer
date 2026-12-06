@@ -94,8 +94,8 @@
   .tab small{font-size:11px;letter-spacing:.02em;color:var(--soft)}
   .tab.on{border-color:var(--gold);background:rgba(232,201,146,.16)}
   .tab.dis{opacity:.5}
-  #sheet{position:fixed;left:10px;right:10px;bottom:calc(var(--sab) + 76px);z-index:11;border-radius:18px;background:var(--panel);border:1px solid var(--hair);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:10px 4px 8px;display:none;box-shadow:0 8px 30px rgba(0,0,0,.28);color:var(--ink)}
-  #sheet.show{display:block}
+  #sheet{position:fixed;left:10px;right:10px;bottom:calc(var(--sab) + 76px);z-index:11;border-radius:18px;background:var(--panel);border:1px solid var(--hair);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:10px 4px 8px;display:block;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(12px);transition:opacity .15s ease,transform .15s ease,visibility .15s;box-shadow:0 8px 30px rgba(0,0,0,.28);color:var(--ink)}
+  #sheet.show{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
   #sheet .sh-t{display:flex;justify-content:space-between;align-items:center;padding:0 14px 4px;font-size:13px;color:var(--soft)}
   #sheet .sh-t button{border:0;background:transparent;font-size:20px;line-height:1;padding:2px 6px;color:var(--soft)}
   #opts{display:flex;gap:2px;overflow-x:auto;padding:4px 8px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -145,7 +145,8 @@
   @media (min-width:700px){
     #info{font-size:14px;left:28px}
     .tabs{left:50%;right:auto;transform:translateX(-50%);width:520px}
-    #sheet{left:50%;right:auto;transform:translateX(-50%);width:560px}
+    #sheet{left:50%;right:auto;transform:translateX(-50%) translateY(12px);width:560px}
+    #sheet.show{transform:translateX(-50%) translateY(0)}
   }
 </style>
 </head>
@@ -735,14 +736,20 @@
     }
     o.innerHTML=h; $('sheet').classList.add('show'); markOpts();
   }
-  function closeSheet(){ sheetKind=null; $('sheet').classList.remove('show'); markOpts(); }
+  function closeSheet(){ if(!sheetKind && !$('sheet').classList.contains('show')) return; sheetKind=null; $('sheet').classList.remove('show'); markOpts(); }
   $('tabMetal').onclick=()=>openSheet('metal');
   $('tabStone').onclick=()=>openSheet('stone');
   $('sheetX').onclick=closeSheet;
   $('opts').addEventListener('click',e=>{
     const b=e.target.closest('.opt'); if(!b) return;
     if(sheetKind==='metal') applyMetal(b.dataset.k); else applyMainStone(b.dataset.k||null);
+    closeSheet();
   });
+  addEventListener('pointerdown',e=>{
+    if(!sheetKind) return;
+    if(e.target.closest('#sheet') || e.target.closest('.tabs') || e.target.closest('#tabMetal') || e.target.closest('#tabStone')) return;
+    closeSheet();
+  }, true);
   let toastT; function toast(t,ms){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',ms||3200); }
 
   /* ================= 打开 / 关闭文件 ================= */
