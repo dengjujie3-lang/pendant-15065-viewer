@@ -211,6 +211,7 @@
   <label><span>品名</span><input id="eTitle" autocomplete="off"></label>
   <label><span>成色</span><input id="eFine" autocomplete="off"></label>
   <label><span>金重 (g)</span><input id="eWt" inputmode="decimal" autocomplete="off"></label>
+  <label><span>主石重 (g)</span><input id="eMainWt" inputmode="decimal" autocomplete="off"></label>
   <label><span>副石颗数</span><input id="eCnt" inputmode="numeric" autocomplete="off"></label>
   <label><span>副石总重 ct</span><input id="eCt" inputmode="decimal" autocomplete="off"></label>
   <div class="bt"><button type="button" id="eClear">清除手填</button><button type="button" id="eCancel">取消</button><button type="button" class="ok" id="eOk">保存</button></div>
@@ -248,13 +249,37 @@
   };
   const METAL_ALIAS={white:'white','18k白':'white','18k白金':'white',白金:'white',gold:'gold','18k黄':'gold','18k黄金':'gold',黄金:'gold',rose:'rose','18k玫瑰金':'rose','18k玫瑰':'rose',玫瑰金:'rose',
     pt:'pt',pt950:'pt',铂金:'pt',black:'black',浅黑金:'black',黑金:'black',zu:'zu',足金:'zu',s925:'s925','925':'s925','925银':'s925',银:'s925',silver:'s925'};
+
+  function metalFromFine(txt){
+    const t=(txt||'').replace(/\s+/g,'');
+    if(!t) return null;
+    const u=t.toUpperCase();
+    if(/K白|白K|18K白|白金/.test(t) && !/玫瑰/.test(t)) return 'white';
+    if(/K黄|黄K|18K黄|黄金/.test(t) && !/玫瑰/.test(t)) return 'gold';
+    if(/玫瑰|K红|红K/.test(t)) return 'rose';
+    if(/K黑|黑K|浅黑/.test(t)) return 'black';
+    if(/PT/.test(u) || /铂/.test(t)) return 'pt';
+    if(/足金|999/.test(t)) return 'zu';
+    if(/925/.test(t) || /银/.test(t) || u==='SILVER') return 's925';
+    return METAL_ALIAS[t.toLowerCase()]||null;
+  }
+  function parseFileName(base){
+    const parts=(base||'').split(/[\s\u3000\u00a0_]+/).filter(Boolean);
+    const out={no:'',name:'',title:'',fine:''};
+    if(parts[0]) out.no=parts[0];
+    if(parts[1]) out.name=parts[1];
+    if(parts[2]) out.title=parts[2];
+    if(parts[3]) out.fine=parts[3];
+    if(parts.length>4) out.title=[parts[2],...parts.slice(4)].join(' ');
+    return out;
+  }
   function densityFor(txt,key){
     const t=(txt||'').toLowerCase();
     if(t){
       if(/pt|铂/.test(t)) return /pt\s*900/.test(t)?21.5:21.4;
       if(/足金|999|9999|千足/.test(t)) return 19.3;
       if(/925|银|silver/.test(t)) return 10.4;
-      if(/18k|750|au750/.test(t)) return 15.5;
+      if(/18k|750|au750|k白|白k|k黄|黄k|k黑|黑k|k红|红k|k玫瑰|玫瑰k/.test(t)) return 15.5;
       if(/14k|585/.test(t)) return 13.4;
       if(/9k|375/.test(t)) return 11.5;
       if(/10k|417/.test(t)) return 11.6;
@@ -382,11 +407,11 @@
   const STONES={
     diamond:{label:'钻石',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff,#dfe8ff 45%,#b9c6ee)',
       p:{color:'#ffffff',roughness:0.012,ior:2.42,transmission:0.7,thickness:0.002,attenuationColor:'#ffffff',attenuationDistance:0.05,specularColor:[2,2,2],iridescence:0.45,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,emissive:[0.05,0.05,0.06]}},
-    ice:{label:'冰种翡翠',sg:3.34, css:'radial-gradient(circle at 35% 30%,#f2fff6,#bfe6cb 50%,#8fc7a2)',
+    ice:{label:'冰种翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#f2fff6,#bfe6cb 50%,#8fc7a2)',
       p:{color:'#c9ead3',roughness:0.07,ior:1.66,transmission:0.40,thickness:0.006,attenuationColor:'#a8dcb6',attenuationDistance:0.012,clearcoat:0.7,clearcoatRoughness:0.05,sheen:0.2}},
-    yang:{label:'阳绿翡翠',sg:3.34, css:'radial-gradient(circle at 35% 30%,#9cf29d,#1fae3e 55%,#0b6f26)',
+    yang:{label:'阳绿翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#9cf29d,#1fae3e 55%,#0b6f26)',
       p:{color:'#1fae3e',roughness:0.08,ior:1.66,transmission:0.16,thickness:0.006,attenuationColor:'#0f9a2c',attenuationDistance:0.005,clearcoat:0.8,clearcoatRoughness:0.04,sheen:0.3}},
-    mocui:{label:'墨翠',  sg:3.34, css:'radial-gradient(circle at 35% 30%,#4b5a52,#0b1210 55%,#000)',
+    mocui:{label:'墨翠',  sg:3.33, css:'radial-gradient(circle at 35% 30%,#4b5a52,#0b1210 55%,#000)',
       p:{color:'#07110c',roughness:0.09,ior:1.66,transmission:0.04,thickness:0.006,attenuationColor:'#031409',attenuationDistance:0.004,clearcoat:1,clearcoatRoughness:0.04}},
     ruby:{label:'红宝石',sg:4.0,  css:'radial-gradient(circle at 35% 30%,#ff8a95,#d3122c 55%,#7a0014)',
       p:{color:'#d3122c',roughness:0.02,ior:1.77,transmission:0.22,thickness:0.002,attenuationColor:'#c0001e',attenuationDistance:0.0014,iridescence:0.08,dispersion:0.1,clearcoat:0.5,specularColor:[1.3,1.1,1.1]}},
@@ -397,11 +422,15 @@
     pink:{label:'粉钻',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#ffe0ef,#ff93c6 55%,#d4508f)',
       p:{color:'#ff9acb',roughness:0.012,ior:2.42,transmission:0.55,thickness:0.002,attenuationColor:'#ff8fc4',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.5,1.7]}},
     yellow:{label:'黄钻',sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff3b0,#ffd23a 55%,#d19b00)',
-      p:{color:'#ffd43b',roughness:0.012,ior:2.42,transmission:0.55,thickness:0.002,attenuationColor:'#ffcb1f',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.7,1.2]}}
+      p:{color:'#ffd43b',roughness:0.012,ior:2.42,transmission:0.55,thickness:0.002,attenuationColor:'#ffcb1f',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.7,1.2]}},
+    pearl:{label:'珍珠',sg:2.70, css:'radial-gradient(circle at 32% 28%,#fffdf8,#f3e4d6 48%,#e8cfc4)',
+      p:{color:'#f4e8dc',roughness:0.28,ior:1.53,transmission:0,thickness:0.004,clearcoat:0.35,clearcoatRoughness:0.22,sheen:0.7,sheenRoughness:0.3,sheenColor:[1,0.86,0.82],iridescence:0.22,iridescenceIOR:1.8,iridescenceThicknessRange:[250,500],specularColor:[1,0.95,0.92]}},
+    amber:{label:'蜜蜡',sg:1.08, css:'radial-gradient(circle at 32% 28%,#ffe08a,#e09a28 52%,#b86a10)',
+      p:{color:'#e09a28',roughness:0.42,ior:1.54,transmission:0.10,thickness:0.008,attenuationColor:'#d48918',attenuationDistance:0.004,clearcoat:0.08,clearcoatRoughness:0.45,emissive:[0.10,0.045,0.008],sheen:0.15,sheenColor:[1,0.75,0.3]}}
   };
-  const STONE_BASE={metalness:0,roughness:0.1,ior:1.5,transmission:0,thickness:0.004,attenuationDistance:Infinity,attenuationColor:'#ffffff',clearcoat:0,clearcoatRoughness:0,sheen:0,iridescence:0,dispersion:0,specularIntensity:1,specularColor:[1,1,1],emissive:[0,0,0]};
-  const SNAP_KEYS=['metalness','roughness','ior','transmission','thickness','attenuationDistance','clearcoat','clearcoatRoughness','sheen','iridescence','iridescenceIOR','dispersion','specularIntensity'];
-  const SNAP_COLORS=['color','attenuationColor','specularColor','emissive'];
+  const STONE_BASE={metalness:0,roughness:0.1,ior:1.5,transmission:0,thickness:0.004,attenuationDistance:Infinity,attenuationColor:'#ffffff',clearcoat:0,clearcoatRoughness:0,sheen:0,sheenRoughness:0.3,iridescence:0,dispersion:0,specularIntensity:1,specularColor:[1,1,1],sheenColor:[1,1,1],emissive:[0,0,0]};
+  const SNAP_KEYS=['metalness','roughness','ior','transmission','thickness','attenuationDistance','clearcoat','clearcoatRoughness','sheen','sheenRoughness','iridescence','iridescenceIOR','dispersion','specularIntensity'];
+  const SNAP_COLORS=['color','attenuationColor','specularColor','emissive','sheenColor'];
   const origStone=new WeakMap();
   function snapStone(tm){
     if(origStone.has(tm)) return;
@@ -518,8 +547,9 @@
     if(/^sapphire/i.test(n)) return {zh:'蓝宝石',sg:4.0};
     if(/^ruby/i.test(n)) return {zh:'红宝石',sg:4.0};
     if(/^emerald/i.test(n)) return {zh:'祖母绿',sg:2.72};
-    if(/pearl/i.test(n)) return {zh:'珍珠',sg:2.7};
-    if(/jade|feicui|mocui/i.test(n)) return {zh:'翡翠',sg:3.34};
+    if(/pearl/i.test(n)) return {zh:'珍珠',sg:2.70};
+    if(/amber|蜜蜡|beeswax/i.test(n)) return {zh:'蜜蜡',sg:1.08};
+    if(/jade|feicui|mocui/i.test(n)) return {zh:'翡翠',sg:3.33};
     return {zh:'钻石',sg:3.52};
   }
   function mainDefaultName(n){
@@ -603,6 +633,13 @@
     if(!STATS.ready||STATS.fail||!(STATS.metalMm3>0)) return null;
     return {v:STATS.metalMm3/1000*densityFor(val('fine').v,currentMetal),est:true};
   }
+  function mainSg(s){ return mainSel?STONES[mainSel].sg:s.kind.sg; }
+  function mainWeightEst(){ return STATS.main.reduce((a,s)=>a+s.v*mainSg(s)/1000,0); }
+  function mainWeight(){
+    if(typed.mainWt!==undefined&&typed.mainWt!==''&&isFinite(+typed.mainWt)) return {v:+typed.mainWt,est:false};
+    if(!STATS.ready||STATS.fail||!STATS.main.length) return null;
+    return {v:mainWeightEst(),est:true};
+  }
   function sideNumbers(){
     let n=STATS.side.length, ct=STATS.side.reduce((a,s)=>a+ctOf(s),0), estN=true, estC=true;
     if(typed.cnt!==undefined&&typed.cnt!==''&&isFinite(+typed.cnt)){ n=+typed.cnt; estN=false; }
@@ -619,9 +656,11 @@
     $('lnFine').innerHTML='成色：'+esc(fineText());
     const gw=goldWeight();
     $('lnWt').innerHTML='金重：'+(gw?(gw.est?'<span class="est">约</span>':'')+fmtG(gw.v):(STATS.ready?'<span style="color:var(--soft)">—</span>':'<span style="color:var(--soft)">计算中…</span>'));
-    if(STATS.hasMain){
-      const mc=STATS.main.reduce((a,s)=>a+s.v*(mainSel?STONES[mainSel].sg:s.kind.sg)/200,0);
-      $('lnMain').style.display=''; $('lnMain').innerHTML='主石：'+esc(mainSel?STONES[mainSel].label:STATS.mainName)+(STATS.main.length>1?' ×'+STATS.main.length:'')+'　<span class="est">约</span>'+fmtCt(mc);
+    const mw=mainWeight();
+    if(STATS.hasMain || (mw&&!mw.est)){
+      const lab=STATS.hasMain?(esc(mainSel?STONES[mainSel].label:STATS.mainName)+(STATS.main.length>1?' ×'+STATS.main.length:'')):'主石';
+      $('lnMain').style.display='';
+      $('lnMain').innerHTML='主石：'+lab+'　'+(mw?((mw.est?'<span class="est">约</span>':'')+mw.v.toFixed(2)+'g'):'<span style="color:var(--soft)">—</span>');
     }else $('lnMain').style.display='none';
     if(STATS.ready&&!STATS.fail&&(STATS.side.length||typed.cnt||typed.ct)){
       const s=sideNumbers();
@@ -653,8 +692,9 @@
   function openEditor(){
     const set=(id,k,ph)=>{ const el=$(id); el.value=typed[k]!==undefined?typed[k]:''; el.placeholder=ph||''; };
     set('eName','name','留空＝不显示'); set('eNo','no',val('no').src==='typed'?'':(val('no').v||'')); set('eTitle','title',val('title').src==='typed'?'':(val('title').v||''));
-    set('eFine','fine',METALS[currentMetal].fine);
+    set('eFine','fine',val('fine').src==='typed'?'':(val('fine').v||METALS[currentMetal].fine));
     const gw=STATS.metalMm3>0?(STATS.metalMm3/1000*densityFor('',currentMetal)).toFixed(4):''; set('eWt','wt',gw?'估算 '+gw:'');
+    const mw=STATS.main.length?mainWeightEst().toFixed(2):''; set('eMainWt','mainWt',mw?'估算 '+mw:'');
     set('eCnt','cnt','估算 '+STATS.side.length); set('eCt','ct','估算 '+STATS.side.reduce((a,s)=>a+ctOf(s),0).toFixed(4));
     $('editor').classList.add('show');
   }
@@ -662,7 +702,7 @@
   $('editor').addEventListener('click',e=>{ if(e.target===$('editor')) $('editor').classList.remove('show'); });
   $('eClear').onclick=()=>{ typed={}; saveTyped(); $('editor').classList.remove('show'); renderInfo(); };
   $('eOk').onclick=()=>{
-    typed={name:$('eName').value.trim(),no:$('eNo').value.trim(),title:$('eTitle').value.trim(),fine:$('eFine').value.trim(),wt:$('eWt').value.trim(),cnt:$('eCnt').value.trim(),ct:$('eCt').value.trim()};
+    typed={name:$('eName').value.trim(),no:$('eNo').value.trim(),title:$('eTitle').value.trim(),fine:$('eFine').value.trim(),wt:$('eWt').value.trim(),mainWt:$('eMainWt').value.trim(),cnt:$('eCnt').value.trim(),ct:$('eCt').value.trim()};
     saveTyped(); $('editor').classList.remove('show'); renderInfo();
   };
 
@@ -725,8 +765,8 @@
       url=URL.createObjectURL(blob);
       fileBase=file.name.replace(/\.[^.]+$/,''); modelKey=file.name;
       loadTyped();
-      auto.no=''; auto.title=fileBase;
-      const m=/^(\d{3,6}(?:-\d+)?)[\s_]+(.+)$/.exec(fileBase); if(m){ auto.no=m[1]; auto.title=m[2]; }
+      auto.no=''; auto.name=''; auto.title=''; auto.fine='';
+      Object.assign(auto, parseFileName(fileBase));
       STATS={ready:false,metalMm3:0,side:[],main:[],mainMats:[],mainName:'',hasMain:false};
       mainSel=null; $('subStone').textContent='默认'; closeSheet(); $('info').classList.remove('open');
       currentMetal='white';
@@ -748,8 +788,10 @@
     $('hint').style.opacity=1;
     applyDiamond();
     applyColoredStones();
-    const q=Q.get('metal'), qk=q&&METAL_ALIAS[q.toLowerCase()];
+    const q=Q.get('metal'), qk=q&&(metalFromFine(q)||METAL_ALIAS[q.toLowerCase()]);
     setMetalUI(detectMetal());
+    const fromName=metalFromFine(auto.fine);
+    if(fromName) applyMetal(fromName);
     if(qk) applyMetal(qk);
     renderInfo();
     setTimeout(()=>{ STATS=computeStats(); if(STATS.hasMain) STATS.mainMats.forEach(snapStone); renderInfo(); },60);
