@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#027f81">
+<script>(function(){var v="teal";try{v=localStorage.getItem("jcdv:bg2")||"teal"}catch(e){}if(v!=="black"&&v!=="champagne"&&v!=="pearl")v="teal";document.documentElement.classList.add("bg-"+v)})();</script>
+<title>《缔造珠宝》3D 查看器</title>
+<script>self.ModelViewerElement={dracoDecoderLocation:new URL('../vendor/draco/',location.href).href,ktx2TranscoderLocation:new URL('../vendor/none/',location.href).href};</script>
+<script>
+/* ===== 手机省电模式 (lite) =====
+   手机/平板自动开启；?lite=1 强制开，?lite=0 强制关（电脑效果完全不变）。
+   1) 限制像素比 devicePixelRatio（iPhone 3x -> 最多 2x，重模型 1.5x）
+   2) 自动旋转时限制 30fps，用手操作时恢复 60fps；自动旋转 20 秒后自动停止
+   3) 手机上不用「透射(transmission)」——它会把整个模型再画一遍；改用半透明高光近似
+   4) 手机上去掉按钮的毛玻璃(backdrop-filter)，避免每帧重新模糊 */
+(function(){
+  var q=null; try{ q=new URLSearchParams(location.search).get('lite'); }catch(e){}
+  var ua=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var coarse=false; try{ coarse=matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=900; }catch(e){}
+  var lite = q==='1' ? true : q==='0' ? false : (ua||coarse);
+  window.__LITE=lite; window.__fpsCap=0; window.__dprCap=2;
+  if(!lite) return;
+  document.documentElement.classList.add('lite');
+  var capQ=0; try{ capQ=parseFloat(new URLSearchParams(location.search).get('dprcap'))||0; }catch(e){}
+  if(capQ) window.__dprCap=capQ;
+  try{
+    var d=Object.getOwnPropertyDescriptor(window,'devicePixelRatio');
+    var real=d&&d.get?d.get.bind(window):function(){return d&&d.value||1};
+    Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){ return Math.min(real(),window.__dprCap); }});
+  }catch(e){}
+  // frame-rate limiter (only active while window.__fpsCap>0)
+  var raf=window.requestAnimationFrame.bind(window), caf=window.cancelAnimationFrame.bind(window);
+  var map=new Map(), nid=1, lastT=-1e9;
+  window.requestAnimationFrame=function(cb){
+    var id=nid++;
+    var go=function(){ map.set(id,raf(function(t){
+      var cap=window.__fpsCap;
+      if(cap && t!==lastT && t-lastT<1000/cap-3){ go(); return; }
+      map.delete(id); lastT=t; cb(t);
+    })); };
+    go(); return id;
+  };
+  window.cancelAnimationFrame=function(id){ var r=map.get(id); if(r!==undefined){ map.delete(id); caf(r); } };
+})();
+</script>
+<script type="module" src="../vendor/model-viewer-4.4.0.min.js"></script>
+<style>
+  :root,html.bg-teal{--gold:#e8c992;--ink:#f6f3ee;--soft:rgba(246,243,238,.72);--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+    --page:#027f81;--panel:rgba(0,55,57,.82);--panel-solid:#015558;--btn-bg:rgba(255,255,255,.10);--btn-bd:rgba(232,201,146,.40);
+    --shadow-text:0 1px 4px rgba(0,40,42,.45);--overlay:rgba(0,40,42,.58);--hair:rgba(255,255,255,.18);--input-bg:rgba(255,255,255,.08)}
+  html.bg-black{--ink:#f6f3ee;--soft:rgba(246,243,238,.72);--page:#0a0a0c;--panel:rgba(14,14,16,.82);--panel-solid:#141416;
+    --btn-bg:rgba(255,255,255,.08);--btn-bd:rgba(232,201,146,.38);--shadow-text:0 1px 4px rgba(0,0,0,.55);--overlay:rgba(0,0,0,.58);--hair:rgba(255,255,255,.16);--input-bg:rgba(255,255,255,.08)}
+  html.bg-champagne{--ink:#f6efe4;--soft:rgba(246,239,228,.74);--page:#1c1814;--panel:rgba(36,28,22,.86);--panel-solid:#2a221c;
+    --btn-bg:rgba(232,201,146,.10);--btn-bd:rgba(232,201,146,.42);--shadow-text:0 1px 4px rgba(0,0,0,.45);--overlay:rgba(22,16,10,.58);--hair:rgba(232,201,146,.22);--input-bg:rgba(255,236,210,.08)}
+  html.bg-pearl{--ink:#2c2824;--soft:rgba(44,40,36,.68);--gold:#8f6a2a;--page:#ece8e1;--panel:rgba(255,252,248,.90);--panel-solid:#f4f0ea;
+    --btn-bg:rgba(255,255,255,.62);--btn-bd:rgba(160,130,80,.42);--shadow-text:0 0 6px #fff,0 1px 2px rgba(255,255,255,.9);--overlay:rgba(40,34,28,.32);--hair:rgba(80,60,30,.18);--input-bg:rgba(255,255,255,.8)}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--page);font-family:-apple-system,"PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;color:var(--ink);overscroll-behavior:none;overflow:hidden;-webkit-text-size-adjust:100%}
+  button{font-family:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;cursor:pointer}
+  /* ---------- 背景：展厅灯光，无花纹 ---------- */
+  #bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:var(--page);pointer-events:none}
+  #bg .spot,#bg .floor,#bg .vignette,#bg .grain{position:absolute;inset:0}
+  #bg .grain{opacity:.045;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");background-size:180px 180px}
+  html.bg-pearl #bg .grain{opacity:.04;mix-blend-mode:multiply}
+  html.bg-teal #bg .spot,html:not(.bg-black):not(.bg-champagne):not(.bg-pearl) #bg .spot{background:radial-gradient(ellipse 72% 58% at 50% 40%,rgba(255,228,190,.26),rgba(255,255,255,.07) 36%,transparent 68%)}
+  html.bg-teal #bg .floor,html:not(.bg-black):not(.bg-champagne):not(.bg-pearl) #bg .floor{background:radial-gradient(ellipse 52% 16% at 50% 71%,rgba(232,201,146,.22),rgba(255,255,255,.06) 42%,transparent 72%)}
+  html.bg-teal #bg .vignette,html:not(.bg-black):not(.bg-champagne):not(.bg-pearl) #bg .vignette{background:radial-gradient(ellipse 82% 72% at 50% 44%,transparent 32%,rgba(0,35,36,.42) 100%)}
+  html.bg-black #bg .spot{background:radial-gradient(ellipse 72% 58% at 50% 40%,rgba(255,216,168,.20),rgba(255,200,140,.06) 36%,transparent 68%)}
+  html.bg-black #bg .floor{background:radial-gradient(ellipse 52% 16% at 50% 71%,rgba(232,201,146,.18),rgba(160,130,90,.05) 42%,transparent 72%)}
+  html.bg-black #bg .vignette{background:radial-gradient(ellipse 82% 72% at 50% 44%,transparent 30%,rgba(0,0,0,.55) 100%)}
+  html.bg-champagne #bg .spot{background:radial-gradient(ellipse 72% 58% at 50% 40%,rgba(255,208,140,.28),rgba(200,150,80,.08) 38%,transparent 68%)}
+  html.bg-champagne #bg .floor{background:radial-gradient(ellipse 52% 16% at 50% 71%,rgba(232,186,110,.24),rgba(140,100,50,.06) 45%,transparent 72%)}
+  html.bg-champagne #bg .vignette{background:radial-gradient(ellipse 82% 72% at 50% 44%,transparent 28%,rgba(16,10,6,.58) 100%)}
+  html.bg-pearl #bg .spot{background:radial-gradient(ellipse 74% 58% at 50% 40%,rgba(255,255,252,.95),rgba(245,238,226,.45) 42%,transparent 70%)}
+  html.bg-pearl #bg .floor{background:radial-gradient(ellipse 50% 15% at 50% 71%,rgba(40,30,20,.11),transparent 72%)}
+  html.bg-pearl #bg .vignette{background:radial-gradient(ellipse 86% 76% at 50% 44%,transparent 36%,rgba(120,100,80,.20) 100%)}
+  #cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;display:none;background:#000}
+  body.tryon #cam{display:block}
+  body.tryon #bg{display:none}
+  /* ---------- 模型舞台 ---------- */
+  #stage{position:fixed;inset:0;width:100vw;height:100%;height:100dvh;z-index:2;transform-origin:50% 50%;will-change:transform}
+  html.lite .pill,html.lite .ib,html.lite .tab,html.lite #bgSwitch,html.lite #detail,html.lite #sheet{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  model-viewer{width:100%;height:100%;background:transparent;--poster-color:transparent;touch-action:none;outline:none;--progress-bar-color:transparent}
+  #gest{position:fixed;inset:0;z-index:3;touch-action:none;display:none}
+  body.tryon.mode-move #gest{display:block}
+  /* ---------- 顶栏 ---------- */
+  .top{position:fixed;left:0;right:0;top:0;height:calc(var(--sat) + 52px);padding-top:var(--sat);z-index:10;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .top h1{margin:0;font-size:18px;font-weight:600;letter-spacing:.16em;color:var(--gold);text-shadow:var(--shadow-text)}
+  .back{pointer-events:auto;position:absolute;left:4px;top:var(--sat);height:52px;width:52px;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
+  .back svg{width:22px;height:22px;stroke:var(--ink);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  /* ---------- 信息块 ---------- */
+  #info{position:fixed;left:14px;top:calc(var(--sat) + 58px);z-index:9;max-width:calc(100vw - 118px);font-size:12.5px;line-height:1.75;color:var(--ink);text-shadow:var(--shadow-text);display:none;-webkit-user-select:none;user-select:none;background:transparent;pointer-events:none}
+  #info .row-b,#info .edit,#detail{pointer-events:auto}
+  body.has-model #info{display:block}
+  body.tryon #info{display:none}
+  #info .ln{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #info .ln.mute{color:var(--soft)}
+  #info .est{color:var(--gold)}
+  #info .row-b{cursor:pointer}
+  #info .tri{display:inline-block;width:0;height:0;border-left:7px solid var(--ink);border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:6px;vertical-align:middle;transition:transform .2s}
+  #info.open .tri{transform:rotate(90deg)}
+  #info .edit{display:inline-block;margin-left:8px;color:var(--gold);font-size:11.5px;border:1px solid var(--btn-bd);border-radius:9px;padding:0 7px;line-height:17px;vertical-align:1px;cursor:pointer;background:var(--btn-bg)}
+  #detail{display:none;margin-top:6px;padding:8px 10px;background:var(--panel);border:1px solid var(--hair);border-radius:10px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);max-height:34vh;overflow:auto;font-size:12px;line-height:1.7;min-width:230px;-webkit-user-select:text;user-select:text}
+  #info.open #detail{display:block}
+  #detail .r{display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
+  #detail .r b{font-weight:500}
+  #detail .r span:last-child{color:var(--soft)}
+  #detail .h{color:var(--gold);margin:4px 0 1px}
+  /* ---------- 试戴 + 侧边工具 ---------- */
+  .pill{border:1px solid var(--btn-bd);background:var(--btn-bg);border-radius:16px;padding:0 14px;height:32px;font-size:14px;letter-spacing:.06em;display:none;align-items:center;justify-content:center;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:var(--ink)}
+  #tryBtn{position:fixed;right:14px;top:calc(var(--sat) + 62px);z-index:9}
+  body.has-model #tryBtn{display:flex}
+  body.tryon #tryBtn{display:none}
+  .side{position:fixed;right:12px;top:calc(var(--sat) + 108px);z-index:9;display:none;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none}
+  .side .ib,.side label{pointer-events:auto}
+  body.has-model .side{display:flex}
+  .ib{border:1px solid var(--btn-bd);background:var(--btn-bg);border-radius:15px;height:30px;padding:0 11px;font-size:12px;display:flex;align-items:center;color:var(--ink);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .tryonly{display:none}
+  body.tryon .tryonly{display:flex}
+  body.tryon .notry{display:none}
+  body.tryon .side{top:calc(var(--sat) + 62px)}
+  .ib.on{background:rgba(232,201,146,.28);border-color:var(--gold);color:var(--ink)}
+  html.bg-pearl .ib.on{background:rgba(232,201,146,.40);color:#2c2824}
+  body.fs .top,body.fs #info,body.fs .tabs,body.fs #sheet,body.fs #hint,body.fs #bgSwitch,body.fs #tryBtn,body.fs #editor{display:none!important}
+  body.fs .side{top:calc(var(--sat) + 12px)}
+  #hint{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + 92px);text-align:center;font-size:12px;color:var(--soft);pointer-events:none;z-index:4;display:none;transition:opacity .6s}
+  body.has-model #hint{display:block}
+  body.tryon #hint{display:none}
+  /* ---------- 底部两个标签 + 选择面板 ---------- */
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:12;padding:10px 14px calc(var(--sab) + 12px);display:none;gap:12px;background:transparent;pointer-events:none}
+  body.has-model .tabs{display:flex}
+  .tab{flex:1;height:52px;border-radius:14px;border:1px solid var(--btn-bd);background:var(--btn-bg);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);font-size:15px;letter-spacing:.08em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1;color:var(--ink);pointer-events:auto}
+  .tab small{font-size:11px;letter-spacing:.02em;color:var(--soft)}
+  .tab.on{border-color:var(--gold);background:rgba(232,201,146,.16)}
+  .tab.dis{opacity:.5}
+  #sheet{position:fixed;left:10px;right:10px;bottom:calc(var(--sab) + 76px);z-index:11;border-radius:18px;background:var(--panel);border:1px solid var(--hair);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:10px 4px 8px;display:block;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(12px);transition:opacity .15s ease,transform .15s ease,visibility .15s;box-shadow:0 8px 30px rgba(0,0,0,.28);color:var(--ink)}
+  #sheet.show{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(0)}
+  #sheet .sh-t{display:flex;justify-content:space-between;align-items:center;padding:0 14px 4px;font-size:13px;color:var(--soft)}
+  #sheet .sh-t button{border:0;background:transparent;font-size:20px;line-height:1;padding:2px 6px;color:var(--soft)}
+  #opts{display:flex;gap:2px;overflow-x:auto;padding:4px 8px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  #opts::-webkit-scrollbar{display:none}
+  .opt{flex:0 0 auto;min-width:62px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px;font-size:12px;letter-spacing:.02em;color:var(--ink);white-space:nowrap}
+  .opt .dot{display:block;width:38px;height:38px;border-radius:50%;border:2px solid var(--hair);box-shadow:inset 0 -6px 10px rgba(0,0,0,.28),inset 0 5px 8px rgba(255,255,255,.35),0 1px 3px rgba(0,0,0,.2)}
+  .opt.is-on .dot{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),inset 0 -6px 10px rgba(0,0,0,.28),inset 0 5px 8px rgba(255,255,255,.35)}
+  .opt.is-on{color:var(--gold)}
+  #sheetNote{padding:6px 16px 8px;font-size:12px;color:var(--soft);display:none}
+  /* ---------- 背景切换 ---------- */
+  #bgSwitch{position:fixed;right:10px;top:calc(var(--sat) + 12px);z-index:13;display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:20px;background:var(--btn-bg);border:1px solid var(--btn-bd);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:auto}
+  body.tryon #bgSwitch{display:none}
+  #bgSwitch button{width:18px;height:18px;border-radius:50%;padding:0;border:1px solid var(--hair);box-sizing:border-box}
+  #bgSwitch button[data-bg=teal]{background:radial-gradient(circle at 35% 30%,#1aadB0,#027f81)}
+  #bgSwitch button[data-bg=black]{background:radial-gradient(circle at 35% 30%,#3a3a3e,#111113)}
+  #bgSwitch button[data-bg=champagne]{background:radial-gradient(circle at 35% 30%,#e0c089,#6a5340)}
+  #bgSwitch button[data-bg=pearl]{background:radial-gradient(circle at 35% 30%,#fff,#d9d2c6);border-color:rgba(120,100,80,.35)}
+  #bgSwitch button.is-on{box-shadow:0 0 0 1.5px var(--gold)}
+  /* ---------- 编辑面板 ---------- */
+  #editor{position:fixed;inset:0;z-index:40;background:var(--overlay);display:none;align-items:flex-end;justify-content:center}
+  #editor.show{display:flex}
+  #editor .card{width:100%;max-width:520px;background:var(--panel-solid);border:1px solid var(--hair);border-radius:20px 20px 0 0;padding:16px 18px calc(var(--sab) + 18px);max-height:88vh;overflow:auto;color:var(--ink)}
+  #editor h2{margin:0 0 4px;font-size:16px;font-weight:600}
+  #editor p{margin:0 0 12px;font-size:12px;color:var(--soft);line-height:1.5}
+  #editor label{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+  #editor label span{flex:0 0 76px;color:var(--soft)}
+  #editor input{flex:1;min-width:0;height:38px;border-radius:10px;border:1px solid var(--hair);background:var(--input-bg);color:var(--ink);font-size:15px;padding:0 10px;font-family:inherit;outline:none}
+  #editor input:focus{border-color:var(--gold)}
+  #editor input::placeholder{color:var(--soft)}
+  #editor .bt{display:flex;gap:10px;margin-top:14px}
+  #editor .bt button{flex:1;height:42px;border-radius:12px;border:1px solid var(--btn-bd);background:var(--btn-bg);font-size:15px;color:var(--ink)}
+  #editor .bt button.ok{background:var(--gold);color:#241b05;border-color:var(--gold);font-weight:600}
+  /* ---------- 打开文件页 ---------- */
+  #drop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:8}
+  #drop.hidden{display:none}
+  #drop .box{border:1px dashed var(--btn-bd);border-radius:18px;padding:34px 26px;text-align:center;color:var(--ink);max-width:82vw;font-size:14px;line-height:1.75;background:var(--btn-bg)}
+  #drop.over .box{border-color:var(--gold);background:rgba(232,201,146,.12)}
+  #drop label{display:inline-block;margin-top:12px;border:1px solid var(--gold);border-radius:22px;padding:10px 26px;font-size:15px;color:var(--gold);background:rgba(232,201,146,.12)}
+  #err{color:#c05050;font-size:13px;min-height:1em;margin-top:8px}
+  html.bg-teal #err,html.bg-black #err,html.bg-champagne #err{color:#ffc9c9}
+  input[type=file]{display:none}
+  #dropOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:var(--overlay);z-index:50;pointer-events:none}
+  #dropOverlay.show{display:flex}
+  #dropOverlay .box{border:2px dashed var(--btn-bd);border-radius:16px;padding:28px 24px;text-align:center;max-width:80vw;font-size:16px;line-height:1.7;color:var(--ink)}
+  #dropOverlay .box small{display:block;margin-top:8px;font-size:13px;color:var(--soft)}
+  #toast{position:fixed;left:50%;bottom:calc(var(--sab) + 150px);transform:translateX(-50%);z-index:60;background:var(--panel);border:1px solid var(--hair);border-radius:12px;padding:10px 16px;font-size:13px;line-height:1.5;max-width:84vw;text-align:center;display:none;color:var(--ink)}
+  @media (min-width:700px){
+    #info{font-size:14px;left:28px}
+    .tabs{left:50%;right:auto;transform:translateX(-50%);width:520px}
+    #sheet{left:50%;right:auto;transform:translateX(-50%) translateY(12px);width:560px}
+    #sheet.show{transform:translateX(-50%) translateY(0)}
+  }
+</style>
+</head>
+<body>
+<div id="bg" aria-hidden="true"><div class="spot"></div><div class="floor"></div><div class="vignette"></div><div class="grain"></div></div>
+<video id="cam" playsinline muted autoplay></video>
+<div id="stage"><model-viewer id="mv" camera-orbit="0deg 78deg 120%" max-camera-orbit="auto auto 160%" camera-controls touch-action="none" interaction-prompt="none"
+  environment-image="neutral" exposure="1.20" shadow-intensity="0" tone-mapping="commerce"
+  auto-rotate-delay="2500" rotation-per-second="14deg" interpolation-decay="120" alt="3D 模型"></model-viewer></div>
+<div id="gest"></div>
+
+<header class="top"><button class="back" id="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1>《缔造珠宝》</h1></header>
+
+<section id="info" aria-label="产品信息">
+  <span class="ln" id="lnName"></span>
+  <span class="ln" id="lnNo"></span>
+  <span class="ln" id="lnTitle"></span>
+  <span class="ln" id="lnFine"></span>
+  <span class="ln" id="lnWt"></span>
+  <span class="ln" id="lnMain"></span>
+  <span class="ln row-b" id="lnSide"></span>
+  <div id="detail"></div>
+</section>
+<button class="pill" id="tryBtn" type="button">试戴</button>
+<div class="side">
+  <button class="ib tryonly" id="tryExit" type="button">退出试戴</button>
+  <button class="ib tryonly on" id="tryMode" type="button">移动模式</button>
+  <button class="ib tryonly" id="tryFlip" type="button">翻转镜头</button>
+  <button class="ib tryonly" id="trySnap" type="button">拍照</button>
+  <button class="ib notry" id="spinBtn" type="button" aria-pressed="false">自动旋转</button>
+  <button class="ib" id="fsBtn" type="button" aria-pressed="false">全屏</button>
+  <button class="ib" id="reset" type="button">复位视角</button>
+  <label class="ib notry" for="f" id="pick2">换文件</label>
+</div>
+<div id="hint">单指旋转 · 双指缩放</div>
+<nav id="bgSwitch" aria-label="背景">
+  <button type="button" data-bg="teal" title="青蓝" aria-label="青蓝"></button>
+  <button type="button" data-bg="black" title="黑金" aria-label="黑金"></button>
+  <button type="button" data-bg="champagne" title="香槟" aria-label="香槟"></button>
+  <button type="button" data-bg="pearl" title="珍珠白" aria-label="珍珠白"></button>
+</nav>
+
+
+<div id="drop"><div class="box">
+  <div style="font-size:17px;color:#fff;letter-spacing:.08em">打开一个 3D 模型</div>
+  <div>手机：点下面按钮，从“文件”里选文件<br>电脑：把文件拖到这里</div>
+  <div>支持 GLB / GLTF / STL / OBJ · 仅本机读取</div>
+  <label for="f">选择文件</label>
+  <div style="font-size:12px;color:rgba(255,255,255,.65);margin-top:10px">文件只在你的设备上读取，不会上传到任何服务器</div>
+  <div id="err"></div>
+</div></div>
+<input id="f" type="file" accept=".glb,.gltf,.stl,.obj,.jcd,model/gltf-binary,model/gltf+json">
+
+<div id="sheet"><div class="sh-t"><span id="sheetTitle"></span><button type="button" id="sheetX" aria-label="关闭">×</button></div><div id="opts"></div><div id="sheetNote"></div></div>
+<nav class="tabs">
+  <button type="button" class="tab" id="tabStone"><span>主石材质</span><small id="subStone">默认</small></button>
+  <button type="button" class="tab" id="tabMetal"><span>金属材质</span><small id="subMetal">18K白金</small></button>
+</nav>
+
+<div id="editor"><div class="card">
+  <h2>编辑产品信息</h2>
+  <p>留空＝自动。金重、副石颗数、副石总重是按模型估算的，填了就以你填的为准。信息只存在本机浏览器里。</p>
+  <label><span>客户名称</span><input id="eName" autocomplete="off"></label>
+  <label><span>单号</span><input id="eNo" autocomplete="off"></label>
+  <label><span>品名</span><input id="eTitle" autocomplete="off"></label>
+  <label><span>成色</span><input id="eFine" autocomplete="off"></label>
+  <label><span>金重 (g)</span><input id="eWt" inputmode="decimal" autocomplete="off"></label>
+  <label><span>主石重 (g)</span><input id="eMainWt" inputmode="decimal" autocomplete="off"></label>
+  <label><span>副石颗数</span><input id="eCnt" inputmode="numeric" autocomplete="off"></label>
+  <label><span>副石总重 ct</span><input id="eCt" inputmode="decimal" autocomplete="off"></label>
+  <div class="bt"><button type="button" id="eClear">清除手填</button><button type="button" id="eCancel">取消</button><button type="button" class="ok" id="eOk">保存</button></div>
+</div></div>
+<div id="dropOverlay"><div class="box">松开即可在本机打开<small>不会上传 · 支持 GLB / GLTF / STL / OBJ</small></div></div>
+<div id="toast"></div>
+<script>
+  const $=id=>document.getElementById(id);
+  const mv=$('mv'), drop=$('drop'), err=$('err');
+  const BGS={teal:{exposure:1.20,shadow:0,theme:'#027f81'},black:{exposure:1.26,shadow:0,theme:'#0a0a0c'},champagne:{exposure:1.18,shadow:0,theme:'#1c1814'},pearl:{exposure:1.04,shadow:0.22,theme:'#ece8e1'}};
+  function setBg(key,save){
+    if(!BGS[key]) key='teal';
+    document.documentElement.classList.remove('bg-teal','bg-black','bg-champagne','bg-pearl');
+    document.documentElement.classList.add('bg-'+key);
+    document.querySelectorAll('#bgSwitch button').forEach(b=>{ const on=b.dataset.bg===key; b.classList.toggle('is-on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
+    mv.exposure=BGS[key].exposure;
+    if('shadowIntensity' in mv) mv.shadowIntensity=BGS[key].shadow;
+    const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.setAttribute('content',BGS[key].theme);
+    if(save!==false) try{ localStorage.setItem('jcdv:bg2',key); }catch(e){}
+  }
+  document.getElementById('bgSwitch').addEventListener('click',e=>{ const b=e.target.closest('button[data-bg]'); if(b) setBg(b.dataset.bg); });
+  setBg((document.documentElement.className.match(/bg-(teal|black|champagne|pearl)/)||['','teal'])[1], false);
+
+  const JCD_MSG='JCD 需要先发给我转换成 GLB，或在 JewelCAD 里用「文件 > 导出」输出 STL 后再拖入。网页无法直接打开 JCD（JewelCAD 本身也不能导出 GLB）。';
+  /* ================= 金属 ================= */
+  // color = glTF baseColorFactor；density = 估算金重用的密度 g/cm³
+  const METALS={
+    white:{label:'18K白金',  fine:'18K白金',  density:15.5, color:[232/255,232/255,234/255,1], css:'linear-gradient(135deg,#fafafc,#c9c9cf)'},
+    gold: {label:'18K黄金',  fine:'18K黄金',  density:15.5, color:[255/255,201/255,74/255,1],  roughness:0.07, css:'linear-gradient(135deg,#ffe48a,#d8a021)'},
+    rose: {label:'18K玫瑰金',fine:'18K玫瑰金',density:15.5, color:[233/255,140/255,120/255,1], css:'linear-gradient(135deg,#f6b4a2,#c9705c)'},
+    pt:   {label:'Pt950',    fine:'Pt950',    density:21.4, color:[0.80,0.81,0.84,1], roughness:0.06, css:'linear-gradient(135deg,#efeff3,#a9aab4)'},
+    black:{label:'浅黑金',   fine:'18K浅黑金',density:15.5, color:[0.353,0.353,0.369,1], roughness:0.10, css:'linear-gradient(135deg,#9a9aa2,#3a3a40)'},
+    zu:   {label:'足金',     fine:'足金',     density:19.3, color:[1.0,0.80,0.22,1],  roughness:0.07, css:'linear-gradient(135deg,#ffd24d,#c98d0c)'},
+    s925: {label:'925银',    fine:'925银',    density:10.4, color:[0.94,0.94,0.95,1], css:'linear-gradient(135deg,#ffffff,#bfc0c6)'}
+  };
+  const METAL_ALIAS={white:'white','18k白':'white','18k白金':'white',白金:'white',gold:'gold','18k黄':'gold','18k黄金':'gold',黄金:'gold',rose:'rose','18k玫瑰金':'rose','18k玫瑰':'rose',玫瑰金:'rose',
+    pt:'pt',pt950:'pt',铂金:'pt',black:'black',浅黑金:'black',黑金:'black',zu:'zu',足金:'zu',s925:'s925','925':'s925','925银':'s925',银:'s925',silver:'s925'};
+
+  function metalFromFine(txt){
+    const t=(txt||'').replace(/\s+/g,'');
+    if(!t) return null;
+    const u=t.toUpperCase();
+    if(/K白|白K|18K白|白金/.test(t) && !/玫瑰/.test(t)) return 'white';
+    if(/K黄|黄K|18K黄|黄金/.test(t) && !/玫瑰/.test(t)) return 'gold';
+    if(/玫瑰|K红|红K/.test(t)) return 'rose';
+    if(/K黑|黑K|浅黑/.test(t)) return 'black';
+    if(/PT/.test(u) || /铂/.test(t)) return 'pt';
+    if(/足金|999/.test(t)) return 'zu';
+    if(/925/.test(t) || /银/.test(t) || u==='SILVER') return 's925';
+    return METAL_ALIAS[t.toLowerCase()]||null;
+  }
+  function parseFileName(base){
+    const parts=(base||'').split(/[\s\u3000\u00a0_]+/).filter(Boolean);
+    const out={no:'',name:'',title:'',fine:''};
+    if(parts[0]) out.no=parts[0];
+    if(parts[1]) out.name=parts[1];
+    if(parts[2]) out.title=parts[2];
+    if(parts[3]) out.fine=parts[3];
+    if(parts.length>4) out.title=[parts[2],...parts.slice(4)].join(' ');
+    return out;
+  }
+  function densityFor(txt,key){
+    const t=(txt||'').toLowerCase();
+    if(t){
+      if(/pt|铂/.test(t)) return /pt\s*900/.test(t)?21.5:21.4;
+      if(/足金|999|9999|千足/.test(t)) return 19.3;
+      if(/925|银|silver/.test(t)) return 10.4;
+      if(/18k|750|au750|k白|白k|k黄|黄k|k黑|黑k|k红|红k|k玫瑰|玫瑰k/.test(t)) return 15.5;
+      if(/14k|585/.test(t)) return 13.4;
+      if(/9k|375/.test(t)) return 11.5;
+      if(/10k|417/.test(t)) return 11.6;
+    }
+    return (METALS[key]||METALS.white).density;
+  }
+  const METAL_RE=/^(silver925|gold18k|goldwhit|goldwhite|whitegold|rosegold|platinum|metal)/i;
+  const STONE_RE=/^(mainstone|imperialjade|jade|diamond|sapphire|ruby|emerald|pearl|whitestone|stone|gem|cabochon)/i;
+  // converter's second metal family (e.g. yellow parts on a white-gold piece): keeps its own colour
+  const ALT_METAL_RE=/^metalalt/i;
+  function isMainMetal(m){ return isMetal(m) && !ALT_METAL_RE.test(m.name||''); }
+  const matName=m=>(m.name||'').split('.')[0];
+  function isMetal(m){
+    const n=matName(m);
+    if(STONE_RE.test(n)) return false;
+    if(METAL_RE.test(n)) return true;
+    const mf=m.pbrMetallicRoughness?.metallicFactor;
+    return (mf==null?1:mf)>=0.5;
+  }
+  const DIAMOND_RE=/diamond|钻石|brilliant|moissanite|cubic.?zircon|\bcz\b|zircon|白钻|碎钻/i;
+  const NOT_DIAMOND_RE=/jade|pearl|珍珠|emerald|ruby|sapphire|cabochon|enamel|coral|turquoise|amber|opal/i;
+  function nearWhite(m){
+    const c=m.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1];
+    const mx=Math.max(c[0],c[1],c[2]), mn=Math.min(c[0],c[1],c[2]);
+    return mx>=0.85 && (mx-mn)<=0.08;
+  }
+  function isDiamond(m){
+    if(!m||isMetal(m)) return false;
+    const n=m.name||'';
+    if(NOT_DIAMOND_RE.test(n)) return false;
+    if(DIAMOND_RE.test(n)) return true;
+    if((m.ior||0)>=2.0) return true;
+    if((m.transmissionFactor||0)>=0.25 && nearWhite(m)) return true;
+    const rough=m.pbrMetallicRoughness?.roughnessFactor;
+    if(nearWhite(m) && (rough==null||rough<=0.08) && (m.ior||1.5)>=1.7) return true;
+    return false;
+  }
+  function threePhysical(m){
+    const out=[];
+    try{
+      for(const s of Object.getOwnPropertySymbols(m)){
+        const v=m[s];
+        if(!v) continue;
+        if(v.isMeshPhysicalMaterial) out.push(v);
+        else if(typeof v.forEach==='function'){
+          v.forEach(x=>{ if(x&&x.isMeshPhysicalMaterial) out.push(x); });
+        }else if(v.value&&v.value.isMeshPhysicalMaterial){
+          out.push(v.value);
+        }
+      }
+    }catch(e){}
+    return out;
+  }
+  /* ---- lite: 手机上不开 transmission（会多画一遍整个模型），用「半透明+偏暗底色+强虹彩」近似 ---- */
+  const LITE=!!window.__LITE;
+  function liteFix(tm){
+    if(!LITE||!tm||!tm.isMeshPhysicalMaterial) return;
+    const u=tm.userData||(tm.userData={});
+    if(!u.lite0) u.lite0={transparent:tm.transparent,opacity:tm.opacity,depthWrite:tm.depthWrite};
+    const t=tm.transmission||0;
+    if(t>0){
+      const k=Math.min(1,t/0.7);                       // 0.7 = 钻石默认透射量
+      tm.transmission=0; tm.dispersion=0;
+      tm.transparent=true; tm.opacity=1-0.14*k; tm.depthWrite=true;
+      if(tm.color) tm.color.multiplyScalar(1-0.45*k);
+      if(tm.iridescence>0) tm.iridescence=Math.min(1,tm.iridescence*2.2);
+      u.liteOn=true; tm.needsUpdate=true;
+    }else if(u.liteOn){                                  // 换成不透射的宝石（如珍珠）时还原
+      tm.transparent=u.lite0.transparent; tm.opacity=u.lite0.opacity; tm.depthWrite=u.lite0.depthWrite;
+      u.liteOn=false; tm.needsUpdate=true;
+    }
+  }
+  function liteAll(){
+    if(!LITE) return 0;
+    let tris=0;
+    try{
+      const sc=getScene(); if(!sc) return 0;
+      sc.traverse(o=>{
+        if(!o.isMesh||!o.geometry) return;
+        const g=o.geometry; tris+=(g.index?g.index.count:(g.attributes.position?g.attributes.position.count:0))/3;
+        for(const m of (Array.isArray(o.material)?o.material:[o.material])){
+          if(m&&m.isMeshPhysicalMaterial&&m.transmission>0) snapStone(m);   // 先记下原始值，换宝石/还原时能回到“默认”
+          liteFix(m);
+        }
+      });
+    }catch(e){ console.warn('lite failed',e); }
+    return tris;
+  }
+  function liteTune(tris){
+    if(!LITE) return;
+    const qc=parseFloat(new URLSearchParams(location.search).get('dprcap'))||0;
+    window.__dprCap = qc || (tris>400000 ? 1.75 : 2);   // 面数特别高的模型再降一点像素
+    try{ window.dispatchEvent(new Event('resize')); const sc=getScene(); sc&&sc.queueRender&&sc.queueRender(); }catch(e){}
+  }
+  const DIAMOND={
+    roughness:0.012, ior:2.42, transmission:0.7, thickness:0.002,
+    attenuation:0.05, specularColor:[2,2,2],
+    iridescence:0.45, iridescenceIor:2.42, iriMin:200, iriMax:400,
+    dispersion:0.5, emissive:[0.05,0.05,0.06]
+  };
+  function applyDiamond(){
+    if(!mv.model) return;
+    for(const m of mv.model.materials||[]){
+      if(!isDiamond(m)) continue;
+      const p=m.pbrMetallicRoughness;
+      p.setBaseColorFactor([1,1,1,1]);
+      p.setMetallicFactor(0);
+      p.setRoughnessFactor(DIAMOND.roughness);
+      if(typeof m.setIor==='function') m.setIor(DIAMOND.ior);
+      if(typeof m.setTransmissionFactor==='function') m.setTransmissionFactor(DIAMOND.transmission);
+      if(typeof m.setThicknessFactor==='function' && !(m.thicknessFactor>0)) m.setThicknessFactor(DIAMOND.thickness);
+      if(typeof m.setAttenuationDistance==='function') m.setAttenuationDistance(DIAMOND.attenuation);
+      if(typeof m.setAttenuationColor==='function') m.setAttenuationColor([1,1,1]);
+      if(typeof m.setSpecularFactor==='function') m.setSpecularFactor(1);
+      if(typeof m.setSpecularColorFactor==='function') m.setSpecularColorFactor(DIAMOND.specularColor);
+      if(typeof m.setIridescenceFactor==='function') m.setIridescenceFactor(DIAMOND.iridescence);
+      if(typeof m.setIridescenceIor==='function') m.setIridescenceIor(DIAMOND.iridescenceIor);
+      if(typeof m.setIridescenceThicknessMinimum==='function') m.setIridescenceThicknessMinimum(DIAMOND.iriMin);
+      if(typeof m.setIridescenceThicknessMaximum==='function') m.setIridescenceThicknessMaximum(DIAMOND.iriMax);
+      if(typeof m.setClearcoatFactor==='function') m.setClearcoatFactor(0);
+      if(typeof m.setDoubleSided==='function') m.setDoubleSided(false);
+      if(typeof m.setEmissiveFactor==='function') m.setEmissiveFactor(DIAMOND.emissive);
+      for(const tm of threePhysical(m)){
+        tm.dispersion=DIAMOND.dispersion;
+        tm.ior=DIAMOND.ior;
+        tm.transmission=DIAMOND.transmission;
+        if(!(tm.thickness>0)) tm.thickness=DIAMOND.thickness;
+        tm.roughness=DIAMOND.roughness;
+        tm.metalness=0;
+        tm.needsUpdate=true;
+      }
+    }
+  }
+  function applyColoredStones(){
+    for(const m of mv.model?.materials||[]){
+      if(!/^mainstone/i.test(m.name||'')) continue;   // coloured main stone (JCD library colour): glossy, non-metal, own colour
+      const p=m.pbrMetallicRoughness; p.setMetallicFactor(0); p.setRoughnessFactor(Math.min(p.roughnessFactor??0.15,0.15));
+      for(const tm of threePhysical(m)){ tm.metalness=0; tm.clearcoat=1; tm.clearcoatRoughness=0.04; tm.needsUpdate=true; }
+    }
+  }
+  const origRough=new WeakMap();
+  let currentMetal='white';
+  function applyMetal(key){
+    const spec=METALS[key]; if(!spec||!mv.model) return;
+    for(const m of mv.model.materials||[]){
+      if(!isMainMetal(m)) continue;
+      const p=m.pbrMetallicRoughness;
+      if(!origRough.has(m)) origRough.set(m, p.roughnessFactor);
+      p.setBaseColorFactor(spec.color);
+      p.setMetallicFactor(1);
+      p.setRoughnessFactor(spec.roughness!=null?spec.roughness:origRough.get(m));
+      if(typeof m.setEmissiveFactor==='function') m.setEmissiveFactor([0,0,0]);
+    }
+    setMetalUI(key);
+  }
+  function detectMetal(){   // the GLB keeps its own colour; the UI shows the closest of 白/黄/玫瑰
+    let best='white', bd=1e9;
+    const m=(mv.model?.materials||[]).find(isMainMetal); if(!m) return best;
+    const c=m.pbrMetallicRoughness.baseColorFactor;
+    for(const k of ['white','gold','rose']){ const v=METALS[k]; const d=(c[0]-v.color[0])**2+(c[1]-v.color[1])**2+(c[2]-v.color[2])**2; if(d<bd){bd=d;best=k;} }
+    return best;
+  }
+
+  /* ================= 主石材质 ================= */
+  // linear-ish factors straight onto the three.js material (so no extra libraries are needed)
+  const STONES={
+    diamond:{label:'钻石',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff,#dfe8ff 45%,#b9c6ee)',
+      p:{color:'#ffffff',roughness:0.012,ior:2.42,transmission:0.7,thickness:0.002,attenuationColor:'#ffffff',attenuationDistance:0.05,specularColor:[2,2,2],iridescence:0.45,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,emissive:[0.05,0.05,0.06]}},
+    ice:{label:'冰种翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#f2fff6,#bfe6cb 50%,#8fc7a2)',
+      p:{color:'#c9ead3',roughness:0.07,ior:1.66,transmission:0.40,thickness:0.006,attenuationColor:'#a8dcb6',attenuationDistance:0.012,clearcoat:0.7,clearcoatRoughness:0.05,sheen:0.2}},
+    yang:{label:'阳绿翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#9cf29d,#1fae3e 55%,#0b6f26)',
+      p:{color:'#1fae3e',roughness:0.08,ior:1.66,transmission:0.16,thickness:0.006,attenuationColor:'#0f9a2c',attenuationDistance:0.005,clearcoat:0.8,clearcoatRoughness:0.04,sheen:0.3}},
+    mocui:{label:'墨翠',  sg:3.33, css:'radial-gradient(circle at 35% 30%,#4b5a52,#0b1210 55%,#000)',
+      p:{color:'#07110c',roughness:0.09,ior:1.66,transmission:0.04,thickness:0.006,attenuationColor:'#031409',attenuationDistance:0.004,clearcoat:1,clearcoatRoughness:0.04}},
+    ruby:{label:'红宝石',sg:4.0,  css:'radial-gradient(circle at 35% 30%,#ff8a95,#d3122c 55%,#7a0014)',
+      p:{color:'#d3122c',roughness:0.02,ior:1.77,transmission:0.22,thickness:0.002,attenuationColor:'#c0001e',attenuationDistance:0.0014,iridescence:0.08,dispersion:0.1,clearcoat:0.5,specularColor:[1.3,1.1,1.1]}},
+    sapphire:{label:'蓝宝石',sg:4.0,css:'radial-gradient(circle at 35% 30%,#8fa8ff,#1c40c6 55%,#0a1c74)',
+      p:{color:'#1c40c6',roughness:0.02,ior:1.77,transmission:0.22,thickness:0.002,attenuationColor:'#0d2fb0',attenuationDistance:0.0014,iridescence:0.08,dispersion:0.1,clearcoat:0.5,specularColor:[1.1,1.2,1.6]}},
+    emerald:{label:'祖母绿',sg:2.72,css:'radial-gradient(circle at 35% 30%,#8ff0c0,#0b8a52 55%,#04502b)',
+      p:{color:'#0b8a52',roughness:0.03,ior:1.58,transmission:0.28,thickness:0.003,attenuationColor:'#087a46',attenuationDistance:0.002,clearcoat:0.4}},
+    pink:{label:'粉钻',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#ffe0ef,#ff93c6 55%,#d4508f)',
+      p:{color:'#ff9acb',roughness:0.012,ior:2.42,transmission:0.55,thickness:0.002,attenuationColor:'#ff8fc4',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.5,1.7]}},
+    yellow:{label:'黄钻',sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff3b0,#ffd23a 55%,#d19b00)',
+      p:{color:'#ffd43b',roughness:0.012,ior:2.42,transmission:0.55,thickness:0.002,attenuationColor:'#ffcb1f',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.7,1.2]}},
+    pearl:{label:'珍珠',sg:2.70, css:'radial-gradient(circle at 32% 28%,#fffdf8,#f3e4d6 48%,#e8cfc4)',
+      p:{color:'#f4e8dc',roughness:0.28,ior:1.53,transmission:0,thickness:0.004,clearcoat:0.35,clearcoatRoughness:0.22,sheen:0.7,sheenRoughness:0.3,sheenColor:[1,0.86,0.82],iridescence:0.22,iridescenceIOR:1.8,iridescenceThicknessRange:[250,500],specularColor:[1,0.95,0.92]}},
+    amber:{label:'蜜蜡',sg:1.08, css:'radial-gradient(circle at 32% 28%,#ffe08a,#e09a28 52%,#b86a10)',
+      p:{color:'#e09a28',roughness:0.42,ior:1.54,transmission:0.10,thickness:0.008,attenuationColor:'#d48918',attenuationDistance:0.004,clearcoat:0.08,clearcoatRoughness:0.45,emissive:[0.10,0.045,0.008],sheen:0.15,sheenColor:[1,0.75,0.3]}}
+  };
+  const STONE_BASE={metalness:0,roughness:0.1,ior:1.5,transmission:0,thickness:0.004,attenuationDistance:Infinity,attenuationColor:'#ffffff',clearcoat:0,clearcoatRoughness:0,sheen:0,sheenRoughness:0.3,iridescence:0,dispersion:0,specularIntensity:1,specularColor:[1,1,1],sheenColor:[1,1,1],emissive:[0,0,0]};
+  const SNAP_KEYS=['metalness','roughness','ior','transmission','thickness','attenuationDistance','clearcoat','clearcoatRoughness','sheen','sheenRoughness','iridescence','iridescenceIOR','dispersion','specularIntensity'];
+  const SNAP_COLORS=['color','attenuationColor','specularColor','emissive','sheenColor'];
+  const origStone=new WeakMap();
+  function snapStone(tm){
+    if(origStone.has(tm)) return;
+    const s={};
+    for(const k of SNAP_KEYS) if(k in tm) s[k]=tm[k];
+    for(const k of SNAP_COLORS) if(tm[k]&&tm[k].clone) s[k]=tm[k].clone();
+    if(tm.iridescenceThicknessRange) s.iridescenceThicknessRange=tm.iridescenceThicknessRange.slice();
+    origStone.set(tm,s);
+  }
+  function restoreStone(tm){
+    const s=origStone.get(tm); if(!s) return;
+    for(const k of SNAP_KEYS) if(k in s) tm[k]=s[k];
+    for(const k of SNAP_COLORS) if(s[k]&&tm[k]) tm[k].copy(s[k]);
+    if(s.iridescenceThicknessRange) tm.iridescenceThicknessRange=s.iridescenceThicknessRange.slice();
+    liteFix(tm);
+    tm.needsUpdate=true;
+  }
+  function paintStone(tm,spec){
+    const phys=!!tm.isMeshPhysicalMaterial;
+    const all=Object.assign({},STONE_BASE,spec);
+    for(const k of Object.keys(all)){
+      const v=all[k];
+      if(SNAP_COLORS.includes(k)){
+        if(!tm[k]) continue;
+        if(typeof v==='string') tm[k].set(v); else if(Array.isArray(v)) tm[k].setRGB(v[0],v[1],v[2]);
+      }else if(k==='iridescenceThicknessRange'){ tm[k]=v.slice(); }
+      else if(k in tm || phys){ try{ tm[k]=v; }catch(e){} }
+    }
+    liteFix(tm);
+    tm.needsUpdate=true;
+  }
+  let mainSel=null;           // null = keep the file's own look
+  function applyMainStone(key){
+    mainSel=key;
+    for(const tm of STATS.mainMats){
+      snapStone(tm);
+      if(!key) restoreStone(tm); else paintStone(tm,STONES[key].p);
+    }
+    try{ const sc=getScene(); sc&&sc.queueRender&&sc.queueRender(); }catch(e){}
+    $('subStone').textContent=key?STONES[key].label:'默认';
+    markOpts(); renderInfo();
+  }
+
+  /* ================= 模型统计（颗数 / 估算重量） ================= */
+  let STATS={ready:false,metalMm3:0,side:[],main:[],mainMats:[],mainName:'',hasMain:false};
+  function getScene(){ const s=Object.getOwnPropertySymbols(mv).find(x=>x.description==='scene'); return s?mv[s]:null; }
+  function jacobi3(C){   // symmetric 3x3 eigenvectors (columns of V)
+    const V=[[1,0,0],[0,1,0],[0,0,1]], A=C.map(r=>r.slice());
+    for(let it=0;it<24;it++){
+      let p=0,q=1,mx=Math.abs(A[0][1]);
+      if(Math.abs(A[0][2])>mx){p=0;q=2;mx=Math.abs(A[0][2]);}
+      if(Math.abs(A[1][2])>mx){p=1;q=2;mx=Math.abs(A[1][2]);}
+      if(mx<1e-18) break;
+      const th=(A[q][q]-A[p][p])/(2*A[p][q]), t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)), c=1/Math.sqrt(t*t+1), s=t*c;
+      for(let k=0;k<3;k++){ const akp=A[k][p], akq=A[k][q]; A[k][p]=c*akp-s*akq; A[k][q]=s*akp+c*akq; }
+      for(let k=0;k<3;k++){ const apk=A[p][k], aqk=A[q][k]; A[p][k]=c*apk-s*aqk; A[q][k]=s*apk+c*aqk; }
+      for(let k=0;k<3;k++){ const vkp=V[k][p], vkq=V[k][q]; V[k][p]=c*vkp-s*vkq; V[k][q]=s*vkp+c*vkq; }
+    }
+    return V;
+  }
+  // volume (and optionally loose parts: volume + oriented size) of one three.js mesh, lengths in metres
+  function analyzeGeometry(geo, wantComps){
+    const pa=geo.attributes.position; if(!pa) return {vol:0,comps:[]};
+    const n=pa.count, P=new Float64Array(n*3);
+    for(let i=0;i<n;i++){ P[3*i]=pa.getX(i); P[3*i+1]=pa.getY(i); P[3*i+2]=pa.getZ(i); }
+    const ia=geo.index?geo.index.array:null, nt=(ia?ia.length:n)/3|0;
+    const T=i=>ia?ia[i]:i;
+    let vol=0;
+    for(let t=0;t<nt;t++){
+      const a=T(3*t)*3,b=T(3*t+1)*3,c=T(3*t+2)*3;
+      vol+=(P[a]*(P[b+1]*P[c+2]-P[b+2]*P[c+1])-P[a+1]*(P[b]*P[c+2]-P[b+2]*P[c])+P[a+2]*(P[b]*P[c+1]-P[b+1]*P[c]))/6;
+    }
+    if(!wantComps) return {vol:Math.abs(vol)};
+    // weld vertices by exact position, then union-find over triangles
+    const canon=new Int32Array(n), map=new Map(), f32=new Float32Array(3), i32=new Int32Array(f32.buffer);
+    for(let i=0;i<n;i++){
+      f32[0]=P[3*i]+0; f32[1]=P[3*i+1]+0; f32[2]=P[3*i+2]+0;
+      const k=i32[0]+','+i32[1]+','+i32[2]; const j=map.get(k);
+      if(j===undefined){ map.set(k,i); canon[i]=i; } else canon[i]=j;
+    }
+    const par=new Int32Array(n); for(let i=0;i<n;i++) par[i]=i;
+    const find=x=>{ while(par[x]!==x){ par[x]=par[par[x]]; x=par[x]; } return x; };
+    for(let t=0;t<nt;t++){
+      const a=canon[T(3*t)],b=canon[T(3*t+1)],c=canon[T(3*t+2)];
+      const ra=find(a), rb=find(b), rc=find(c);
+      if(ra!==rb) par[rb]=ra; const r2=find(ra); if(r2!==rc) par[rc]=r2;
+    }
+    const cid=new Map(), cs=[];
+    const comp=i=>{ const r=find(canon[i]); let c=cid.get(r); if(c===undefined){ c=cs.length; cid.set(r,c); cs.push({vol:0,n:0,m:[0,0,0],C:[[0,0,0],[0,0,0],[0,0,0]]}); } return c; };
+    for(let t=0;t<nt;t++){
+      const ia0=T(3*t),a=ia0*3,b=T(3*t+1)*3,c=T(3*t+2)*3, k=comp(ia0);
+      cs[k].vol+=(P[a]*(P[b+1]*P[c+2]-P[b+2]*P[c+1])-P[a+1]*(P[b]*P[c+2]-P[b+2]*P[c])+P[a+2]*(P[b]*P[c+1]-P[b+1]*P[c]))/6;
+    }
+    for(let i=0;i<n;i++){ if(canon[i]!==i) continue; const k=comp(i), c=cs[k]; c.n++; c.m[0]+=P[3*i]; c.m[1]+=P[3*i+1]; c.m[2]+=P[3*i+2]; }
+    for(const c of cs){ c.m=c.m.map(v=>v/Math.max(1,c.n)); }
+    for(let i=0;i<n;i++){ if(canon[i]!==i) continue; const c=cs[comp(i)];
+      const d=[P[3*i]-c.m[0],P[3*i+1]-c.m[1],P[3*i+2]-c.m[2]];
+      for(let r=0;r<3;r++) for(let q=0;q<3;q++) c.C[r][q]+=d[r]*d[q]; }
+    for(const c of cs){ c.V=jacobi3(c.C); c.lo=[1e9,1e9,1e9]; c.hi=[-1e9,-1e9,-1e9]; }
+    for(let i=0;i<n;i++){ if(canon[i]!==i) continue; const c=cs[comp(i)];
+      for(let ax=0;ax<3;ax++){ const pr=(P[3*i]-c.m[0])*c.V[0][ax]+(P[3*i+1]-c.m[1])*c.V[1][ax]+(P[3*i+2]-c.m[2])*c.V[2][ax];
+        if(pr<c.lo[ax]) c.lo[ax]=pr; if(pr>c.hi[ax]) c.hi[ax]=pr; } }
+    return {vol:Math.abs(vol), comps:cs.map(c=>({vol:Math.abs(c.vol), ext:[0,1,2].map(a=>c.hi[a]-c.lo[a]).sort((x,y)=>y-x)}))};
+  }
+  function hueName(hex){
+    const r=parseInt(hex.slice(0,2),16)/255,g=parseInt(hex.slice(2,4),16)/255,b=parseInt(hex.slice(4,6),16)/255;
+    const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn, l=(mx+mn)/2;
+    if(d<0.12) return l>0.6?'白':(l>0.3?'灰':'黑');
+    let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; h=(h*60+360)%360;
+    if(h<15||h>=345) return (l>0.75?'浅粉':'红'); if(h<40) return '橙'; if(h<70) return '黄'; if(h<165) return '绿'; if(h<200) return '青'; if(h<255) return '蓝'; if(h<290) return '紫'; return '粉';
+  }
+  function stoneKind(tmName){
+    const n=(tmName||'').split('.')[0];
+    let m;
+    if((m=/^GemTint_([0-9a-f]{6})/i.exec(n))) return {zh:hueName(m[1])+'色宝石',sg:3.7};
+    if(/^sapphire/i.test(n)) return {zh:'蓝宝石',sg:4.0};
+    if(/^ruby/i.test(n)) return {zh:'红宝石',sg:4.0};
+    if(/^emerald/i.test(n)) return {zh:'祖母绿',sg:2.72};
+    if(/pearl/i.test(n)) return {zh:'珍珠',sg:2.70};
+    if(/amber|蜜蜡|beeswax/i.test(n)) return {zh:'蜜蜡',sg:1.08};
+    if(/jade|feicui|mocui/i.test(n)) return {zh:'翡翠',sg:3.33};
+    return {zh:'钻石',sg:3.52};
+  }
+  function mainDefaultName(n){
+    if(/mocui/i.test(n)) return '墨翠'; if(/ice/i.test(n)) return '冰种翡翠'; if(/jade|feicui/i.test(n)) return '翡翠';
+    if(/sapphire/i.test(n)) return '蓝宝石'; if(/ruby/i.test(n)) return '红宝石'; if(/emerald/i.test(n)) return '祖母绿'; if(/pearl/i.test(n)) return '珍珠';
+    return '主石';
+  }
+  const MAIN_RE=/^(mainstone|imperialjade|jade)/i;
+  function computeStats(){
+    const S={ready:true,metalMm3:0,side:[],main:[],mainMats:[],mainName:'',hasMain:false,fail:false};
+    try{
+      const scene=getScene(); if(!scene) throw new Error('no scene');
+      const names=new Set((mv.model?.materials||[]).map(m=>m.name));
+      const stones=[], mainCandidates=[];
+      scene.traverse(o=>{
+        if(!o.isMesh||!o.geometry||!o.geometry.attributes||!o.geometry.attributes.position) return;
+        const tm=Array.isArray(o.material)?o.material[0]:o.material; if(!tm||!names.has(tm.name)) return;
+        o.updateWorldMatrix(true,false);
+        const sc=Math.cbrt(Math.abs(o.matrixWorld.determinant()))||1;
+        const nm=(tm.name||'').split('.')[0];
+        const mat=(mv.model.materials||[]).find(m=>m.name===tm.name);
+        if(mat&&isMetal(mat)){
+          const a=analyzeGeometry(o.geometry,false); S.metalMm3+=a.vol*sc**3*1e9;
+        }else{
+          const a=analyzeGeometry(o.geometry,true);
+          const isMain=MAIN_RE.test(nm);
+          const kind=stoneKind(nm);
+          for(const c of a.comps){
+            const e=c.ext.map(x=>x*sc*1000), v=c.vol*sc**3*1e9;
+            if(e[0]<0.25||v<0.002) continue;       // sliver, not a stone
+            const st={e,v,kind,tm,nm,isMain,meshComps:a.comps.length};
+            (isMain?S.main:stones).push(st);
+          }
+          if(isMain&&!S.mainMats.includes(tm)){ S.mainMats.push(tm); S.mainName=mainDefaultName(nm); }
+          else if(!isMain) mainCandidates.push(tm);
+        }
+      });
+      // no named main stone: a single clearly dominant stone (volume > 8x median) that owns its own mesh counts as the main stone
+      if(!S.main.length && stones.length>3){
+        const vs=stones.map(s=>s.v).sort((a,b)=>a-b), med=vs[vs.length>>1];
+        const big=stones.reduce((a,b)=>b.v>a.v?b:a);
+        if(big.v>8*med && big.meshComps===1){
+          stones.splice(stones.indexOf(big),1); big.isMain=true; S.main.push(big); S.mainMats.push(big.tm); S.mainName=mainDefaultName(big.nm);
+        }
+      }
+      S.side=stones;
+    }catch(e){ S.fail=true; console.warn('stats failed',e); }
+    S.hasMain=S.mainMats.length>0;
+    return S;
+  }
+  function ctOf(s){ return s.v*s.kind.sg/200; }
+  function sizeLabel(s){   // round -> Ø, otherwise L×W
+    const [a,b]=s.e;
+    if(b/a>0.88) return {key:'o'+(((a+b)/2)).toFixed(1), txt:'Ø'+((a+b)/2).toFixed(2)+'mm', sort:(a+b)/2};
+    return {key:'f'+a.toFixed(1)+'x'+b.toFixed(1), txt:a.toFixed(1)+'×'+b.toFixed(1)+'mm 异形', sort:a};
+  }
+  function sideGroups(){
+    const g=new Map();
+    for(const s of STATS.side){
+      const sz=sizeLabel(s), k=s.kind.zh+'|'+sz.key; let r=g.get(k);
+      if(!r){ r={zh:s.kind.zh,txt:sz.txt,sort:sz.sort,n:0,ct:0}; g.set(k,r); }
+      r.n++; r.ct+=ctOf(s);
+    }
+    return [...g.values()].sort((a,b)=>a.zh.localeCompare(b.zh,'zh')||b.sort-a.sort);
+  }
+
+  /* ================= 信息块 ================= */
+  const Q=new URLSearchParams(location.search);
+  let modelKey='', fileBase='';
+  let typed={};            // 手填（存在 localStorage，每个模型一份）
+  const auto={};           // 从文件名 / 模型估算
+  const URLV={name:Q.get('name')||'', no:Q.get('no')||'', title:Q.get('title')||'', fine:Q.get('fine')||''};
+  function loadTyped(){ try{ typed=JSON.parse(localStorage.getItem('jcdv:'+modelKey)||'{}')||{}; }catch(e){ typed={}; } }
+  function saveTyped(){ try{ const o={}; for(const k in typed) if(typed[k]!=='') o[k]=typed[k]; localStorage.setItem('jcdv:'+modelKey,JSON.stringify(o)); typed=o; }catch(e){} }
+  const val=(k)=>{ if(typed[k]!==undefined&&typed[k]!=='') return {v:typed[k],src:'typed'}; if(URLV[k]) return {v:URLV[k],src:'url'}; if(auto[k]) return {v:auto[k],src:'auto'}; return {v:'',src:''}; };
+  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const fmtG=x=>x.toFixed(4)+'g', fmtCt=x=>x.toFixed(4)+'ct';
+  function fineText(){ const t=val('fine'); return t.v||METALS[currentMetal].fine; }
+  function goldWeight(){
+    if(typed.wt!==undefined&&typed.wt!==''&&isFinite(+typed.wt)) return {v:+typed.wt,est:false};
+    if(!STATS.ready||STATS.fail||!(STATS.metalMm3>0)) return null;
+    return {v:STATS.metalMm3/1000*densityFor(val('fine').v,currentMetal),est:true};
+  }
+  function mainSg(s){ return mainSel?STONES[mainSel].sg:s.kind.sg; }
+  function mainWeightEst(){ return STATS.main.reduce((a,s)=>a+s.v*mainSg(s)/1000,0); }
+  function mainWeight(){
+    if(typed.mainWt!==undefined&&typed.mainWt!==''&&isFinite(+typed.mainWt)) return {v:+typed.mainWt,est:false};
+    if(!STATS.ready||STATS.fail||!STATS.main.length) return null;
+    return {v:mainWeightEst(),est:true};
+  }
+  function sideNumbers(){
+    let n=STATS.side.length, ct=STATS.side.reduce((a,s)=>a+ctOf(s),0), estN=true, estC=true;
+    if(typed.cnt!==undefined&&typed.cnt!==''&&isFinite(+typed.cnt)){ n=+typed.cnt; estN=false; }
+    if(typed.ct!==undefined&&typed.ct!==''&&isFinite(+typed.ct)){ ct=+typed.ct; estC=false; }
+    return {n,ct,estN,estC};
+  }
+  function renderInfo(){
+    if(!document.body.classList.contains('has-model')) return;
+    const nm=val('name'), no=val('no'), ti=val('title');
+    const dash='<span class="ln mute" style="display:inline">—</span>';
+    $('lnName').innerHTML='客户名称：'+(nm.v?esc(nm.v):'<span class="mute" style="color:var(--soft)">点“编辑”填写</span>')+'<span class="edit" id="editBtn">编辑</span>';
+    $('lnNo').innerHTML='单号：'+(no.v?esc(no.v):'<span style="color:var(--soft)">—</span>');
+    $('lnTitle').innerHTML='品名：'+(ti.v?esc(ti.v):'<span style="color:var(--soft)">—</span>');
+    $('lnFine').innerHTML='成色：'+esc(fineText());
+    const gw=goldWeight();
+    $('lnWt').innerHTML='金重：'+(gw?(gw.est?'<span class="est">约</span>':'')+fmtG(gw.v):(STATS.ready?'<span style="color:var(--soft)">—</span>':'<span style="color:var(--soft)">计算中…</span>'));
+    const mw=mainWeight();
+    if(STATS.hasMain || (mw&&!mw.est)){
+      const lab=STATS.hasMain?(esc(mainSel?STONES[mainSel].label:STATS.mainName)+(STATS.main.length>1?' ×'+STATS.main.length:'')):'主石';
+      $('lnMain').style.display='';
+      $('lnMain').innerHTML='主石：'+lab+'　'+(mw?((mw.est?'<span class="est">约</span>':'')+mw.v.toFixed(2)+'g'):'<span style="color:var(--soft)">—</span>');
+    }else $('lnMain').style.display='none';
+    if(STATS.ready&&!STATS.fail&&(STATS.side.length||typed.cnt||typed.ct)){
+      const s=sideNumbers();
+      $('lnSide').innerHTML='副石颗数：'+(s.estN?'':'')+s.n+'　总重：'+(s.estC?'<span class="est">约</span>':'')+fmtCt(s.ct)+'<i class="tri"></i>';
+      $('lnSide').style.display='';
+    }else if(!STATS.ready){ $('lnSide').innerHTML='副石颗数：<span style="color:var(--soft)">计算中…</span>'; $('lnSide').style.display=''; }
+    else $('lnSide').style.display='none';
+    renderDetail();
+  }
+  function renderDetail(){
+    const gs=sideGroups(); let h='';
+    if(!gs.length) h='<div class="r"><span>没有副石</span></div>';
+    else{
+      h+='<div class="h">副石明细（按模型实测尺寸估算）</div>';
+      for(const g of gs) h+='<div class="r"><span><b>'+esc(g.zh)+'</b> '+esc(g.txt)+' × '+g.n+'</span><span>约'+g.ct.toFixed(4)+'ct</span></div>';
+      const tot=gs.reduce((a,g)=>a+g.ct,0), n=gs.reduce((a,g)=>a+g.n,0);
+      h+='<div class="r" style="margin-top:3px;border-top:1px solid rgba(255,255,255,.15);padding-top:3px"><span>合计 '+n+' 颗</span><span>约'+tot.toFixed(4)+'ct</span></div>';
+    }
+    h+='<div class="r" style="margin-top:6px;white-space:normal;color:rgba(255,255,255,.5);font-size:11px">克拉数按体积×比重估算（钻石3.52），仅供参考，以实物称重为准。</div>';
+    $('detail').innerHTML=h;
+  }
+  $('info').addEventListener('click',e=>{
+    if(e.target.closest('#editBtn')){ openEditor(); return; }
+    if(e.target.closest('#detail')) return;
+    if(e.target.closest('#lnSide')) $('info').classList.toggle('open');
+  });
+
+  /* ---- 编辑面板 ---- */
+  function openEditor(){
+    const set=(id,k,ph)=>{ const el=$(id); el.value=typed[k]!==undefined?typed[k]:''; el.placeholder=ph||''; };
+    set('eName','name','留空＝不显示'); set('eNo','no',val('no').src==='typed'?'':(val('no').v||'')); set('eTitle','title',val('title').src==='typed'?'':(val('title').v||''));
+    set('eFine','fine',val('fine').src==='typed'?'':(val('fine').v||METALS[currentMetal].fine));
+    const gw=STATS.metalMm3>0?(STATS.metalMm3/1000*densityFor('',currentMetal)).toFixed(4):''; set('eWt','wt',gw?'估算 '+gw:'');
+    const mw=STATS.main.length?mainWeightEst().toFixed(2):''; set('eMainWt','mainWt',mw?'估算 '+mw:'');
+    set('eCnt','cnt','估算 '+STATS.side.length); set('eCt','ct','估算 '+STATS.side.reduce((a,s)=>a+ctOf(s),0).toFixed(4));
+    $('editor').classList.add('show');
+  }
+  $('eCancel').onclick=()=>$('editor').classList.remove('show');
+  $('editor').addEventListener('click',e=>{ if(e.target===$('editor')) $('editor').classList.remove('show'); });
+  $('eClear').onclick=()=>{ typed={}; saveTyped(); $('editor').classList.remove('show'); renderInfo(); };
+  $('eOk').onclick=()=>{
+    typed={name:$('eName').value.trim(),no:$('eNo').value.trim(),title:$('eTitle').value.trim(),fine:$('eFine').value.trim(),wt:$('eWt').value.trim(),mainWt:$('eMainWt').value.trim(),cnt:$('eCnt').value.trim(),ct:$('eCt').value.trim()};
+    saveTyped(); $('editor').classList.remove('show'); renderInfo();
+  };
+
+  /* ================= 选择面板 ================= */
+  let sheetKind=null;
+  function markOpts(){
+    $('tabMetal').classList.toggle('on',sheetKind==='metal'); $('tabStone').classList.toggle('on',sheetKind==='stone');
+    document.querySelectorAll('#opts .opt').forEach(b=>{
+      const on=sheetKind==='metal'?b.dataset.k===currentMetal:(b.dataset.k||'')===(mainSel||'');
+      b.classList.toggle('is-on',on); b.setAttribute('aria-pressed',on?'true':'false');
+    });
+  }
+  function setMetalUI(key){
+    currentMetal=key; $('subMetal').textContent=METALS[key].label; markOpts(); renderInfo();
+  }
+  function openSheet(kind){
+    if(sheetKind===kind){ closeSheet(); return; }
+    sheetKind=kind; const o=$('opts'); let h='';
+    $('sheetNote').style.display='none';
+    if(kind==='metal'){
+      $('sheetTitle').textContent='金属材质（只改金属，宝石不变）';
+      for(const [k,m] of Object.entries(METALS)) h+='<button type="button" class="opt" data-k="'+k+'"><span class="dot" style="background:'+m.css+'"></span><span>'+m.label+'</span></button>';
+    }else{
+      $('sheetTitle').textContent='主石材质（只改主石）';
+      if(!STATS.hasMain){ $('sheetNote').textContent='这个模型里没有能单独更换的主石（主石和副石在一起，或没有主石）。'; $('sheetNote').style.display='block'; }
+      else{
+        h+='<button type="button" class="opt" data-k=""><span class="dot" style="background:conic-gradient(#fff,#bcd,#9ab,#fff)"></span><span>默认</span></button>';
+        for(const [k,m] of Object.entries(STONES)) h+='<button type="button" class="opt" data-k="'+k+'"><span class="dot" style="background:'+m.css+'"></span><span>'+m.label+'</span></button>';
+      }
+    }
+    o.innerHTML=h; $('sheet').classList.add('show'); markOpts();
+  }
+  function closeSheet(){ if(!sheetKind && !$('sheet').classList.contains('show')) return; sheetKind=null; $('sheet').classList.remove('show'); markOpts(); }
+  $('tabMetal').onclick=()=>openSheet('metal');
+  $('tabStone').onclick=()=>openSheet('stone');
+  $('sheetX').onclick=closeSheet;
+  $('opts').addEventListener('click',e=>{
+    const b=e.target.closest('.opt'); if(!b) return;
+    if(sheetKind==='metal') applyMetal(b.dataset.k); else applyMainStone(b.dataset.k||null);
+    closeSheet();
+  });
+  addEventListener('pointerdown',e=>{
+    if(!sheetKind) return;
+    if(e.target.closest('#sheet') || e.target.closest('.tabs') || e.target.closest('#tabMetal') || e.target.closest('#tabStone')) return;
+    closeSheet();
+  }, true);
+  let toastT; function toast(t,ms){ const el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>el.style.display='none',ms||3200); }
+
+  /* ================= 打开 / 关闭文件 ================= */
+  let url=null;
+  function extOf(name){ const m=/\.([a-z0-9]+)$/i.exec(name||''); return m?m[1].toLowerCase():''; }
+  async function open(file){
+    if(!file)return;
+    const ext=extOf(file.name);
+    if(ext==='jcd' || ext==='bak'){ err.textContent=JCD_MSG; return; }
+    try{
+      let blob=file;
+      if(ext==='stl'){ blob=new Blob([stlToGlb(await file.arrayBuffer())],{type:'model/gltf-binary'}); }
+      else if(ext==='obj'){ blob=new Blob([objToGlb(await file.text())],{type:'model/gltf-binary'}); }
+      else if(ext!=='glb' && ext!=='gltf'){
+        err.textContent='暂不支持这个格式。请拖入 GLB、GLTF、STL 或 OBJ。JCD 需要先转换成 GLB。';
+        return;
+      }
+      err.textContent='';
+      if(url)URL.revokeObjectURL(url);
+      url=URL.createObjectURL(blob);
+      fileBase=file.name.replace(/\.[^.]+$/,''); modelKey=file.name;
+      loadTyped();
+      auto.no=''; auto.name=''; auto.title=''; auto.fine='';
+      Object.assign(auto, parseFileName(fileBase));
+      STATS={ready:false,metalMm3:0,side:[],main:[],mainMats:[],mainName:'',hasMain:false};
+      mainSel=null; $('subStone').textContent='默认'; closeSheet(); $('info').classList.remove('open');
+      currentMetal='white';
+      mv.src=url;
+    }catch(e){
+      err.textContent='打不开这个文件：'+(e&&e.message?e.message:'请确认格式有效');
+    }
+  }
+  function closeModel(){
+    if(tryOn) exitTry();
+    if(typeof isFs==='function'&&isFs()) exitFs();
+    closeSheet(); $('editor').classList.remove('show');
+    document.body.classList.remove('has-model');
+    mv.removeAttribute('src'); if(url){ URL.revokeObjectURL(url); url=null; }
+    drop.classList.remove('hidden');
+  }
+  mv.addEventListener('load',()=>{
+    drop.classList.add('hidden');
+    document.body.classList.add('has-model');
+    if(typeof applySpin==='function') applySpin(spinOn,false);
+    $('hint').style.opacity=1;
+    applyDiamond();
+    applyColoredStones();
+    liteTune(liteAll());
+    const q=Q.get('metal'), qk=q&&(metalFromFine(q)||METAL_ALIAS[q.toLowerCase()]);
+    setMetalUI(detectMetal());
+    const fromName=metalFromFine(auto.fine);
+    if(fromName) applyMetal(fromName);
+    if(qk) applyMetal(qk);
+    renderInfo();
+    setTimeout(()=>{ STATS=computeStats(); if(STATS.hasMain) STATS.mainMats.forEach(snapStone); renderInfo(); },60);
+  });
+  mv.addEventListener('error',()=>{
+    const already=document.body.classList.contains('has-model');
+    if(!already) drop.classList.remove('hidden');
+    err.textContent='打不开这个文件，请确认是有效的 3D 模型（GLB 最稳妥）。若是 GLTF，请改用把资源打在一起的 GLB。';
+  });
+  mv.addEventListener('pointerdown',()=>{ $('hint').style.opacity=0; });
+  $('f').addEventListener('change',e=>{ open(e.target.files[0]); e.target.value=''; });
+  const overlay=$('dropOverlay');
+  let dragDepth=0;
+  function hasFiles(e){ return e.dataTransfer && [...(e.dataTransfer.types||[])].includes('Files'); }
+  addEventListener('dragenter',e=>{
+    if(!hasFiles(e))return; e.preventDefault(); dragDepth++;
+    if(document.body.classList.contains('has-model')) overlay.classList.add('show');
+    else { drop.classList.remove('hidden'); drop.classList.add('over'); }
+  });
+  addEventListener('dragover',e=>{ if(!hasFiles(e))return; e.preventDefault(); e.dataTransfer.dropEffect='copy'; });
+  addEventListener('dragleave',e=>{
+    e.preventDefault(); dragDepth=Math.max(0,dragDepth-1);
+    if(dragDepth===0){ overlay.classList.remove('show'); drop.classList.remove('over'); }
+  });
+  addEventListener('drop',e=>{
+    e.preventDefault(); dragDepth=0; overlay.classList.remove('show'); drop.classList.remove('over');
+    open(e.dataTransfer&&e.dataTransfer.files[0]);
+  });
+  $('reset').onclick=()=>{ mv.cameraOrbit='0deg 78deg 120%'; mv.cameraTarget='auto auto auto'; mv.fieldOfView='auto'; mv.jumpCameraToGoal?.(); if(tryOn){ tx=ty=tr=0; ts=0.8; applyT(); } };
+
+  /* ================= 返回 ================= */
+  $('back').onclick=()=>{
+    if(isFs()){ exitFs(); return; }
+    if($('editor').classList.contains('show')){ $('editor').classList.remove('show'); return; }
+    if(sheetKind){ closeSheet(); return; }
+    if(tryOn){ exitTry(); return; }
+    if(document.body.classList.contains('has-model')){ closeModel(); return; }
+    if(history.length>1) history.back(); else location.href='../';
+  };
+
+  /* ================= 试戴（摄像头当背景，模型可拖动 / 缩放 / 旋转） ================= */
+  let tryOn=false, stream=null, facing='environment', tx=0,ty=0,ts=0.8,tr=0, spinWas=false;
+  const stage=$('stage'), cam=$('cam'), gest=$('gest');
+  /* ================= 自动旋转 / 全屏 ================= */
+  let spinOn=false;
+  try{ spinOn=localStorage.getItem('jcdv:spin')==='1'; }catch(e){}
+  let spinTimer=0, fpsTimer=0;
+  function setFpsCap(){ window.__fpsCap=(LITE&&spinOn&&!tryOn&&!window.__userBusy)?30:0; }
+  function applySpin(on,save){
+    spinOn=!!on;
+    if(!tryOn) mv.autoRotate=spinOn;
+    if(LITE){
+      clearTimeout(spinTimer); setFpsCap();
+      if(spinOn&&!tryOn) spinTimer=setTimeout(()=>{ applySpin(false,false); try{ toast('已自动停止旋转（省电）',2200); }catch(e){} },20000);
+    }
+    const b=$('spinBtn');
+    b.classList.toggle('on',spinOn);
+    b.setAttribute('aria-pressed',spinOn?'true':'false');
+    if(save!==false) try{ localStorage.setItem('jcdv:spin',spinOn?'1':'0'); }catch(e){}
+  }
+  applySpin(spinOn,false);
+  if(LITE){   // 用手转/缩放时恢复 60fps，停手 2.6 秒后再回到 30fps
+    mv.addEventListener('camera-change',e=>{
+      if(!e.detail||e.detail.source!=='user-interaction') return;
+      window.__userBusy=true; window.__fpsCap=0; clearTimeout(fpsTimer);
+      fpsTimer=setTimeout(()=>{ window.__userBusy=false; setFpsCap(); },2600);
+    });
+  }
+  $('spinBtn').onclick=()=>applySpin(!spinOn,true);
+  function nativeFsEl(){ return document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||null; }
+  function isFs(){ return !!(nativeFsEl()||document.body.classList.contains('fs')); }
+  function syncFsBtn(){
+    const on=isFs(), b=$('fsBtn');
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-pressed',on?'true':'false');
+    b.textContent=on?'退出全屏':'全屏';
+  }
+  async function enterFs(){
+    const el=document.documentElement;
+    const req=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen;
+    if(req){ try{ const p=req.call(el); if(p&&p.then) await p; }catch(e){} }
+    document.body.classList.add('fs');
+    syncFsBtn();
+  }
+  async function exitFs(){
+    const ex=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;
+    if(nativeFsEl()&&ex){ try{ const p=ex.call(document); if(p&&p.then) await p; }catch(e){} }
+    document.body.classList.remove('fs');
+    syncFsBtn();
+  }
+  $('fsBtn').onclick=()=>{ isFs()?exitFs():enterFs(); };
+  function onFsChange(){ if(nativeFsEl()) document.body.classList.add('fs'); else document.body.classList.remove('fs'); syncFsBtn(); }
+  document.addEventListener('fullscreenchange',onFsChange);
+  document.addEventListener('webkitfullscreenchange',onFsChange);
+  function applyT(){ stage.style.transform=tryOn?'translate('+tx+'px,'+ty+'px) rotate('+tr+'rad) scale('+ts+')':''; }
+  async function startCam(){
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('nocam');
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:1280}},audio:false});
+    cam.srcObject=stream; cam.style.transform=facing==='user'?'scaleX(-1)':''; try{ await cam.play(); }catch(e){}
+  }
+  async function enterTry(){
+    try{ await startCam(); }
+    catch(e){
+      const insecure=!window.isSecureContext;
+      toast(insecure?'试戴要用 https 链接打开才能用摄像头':'打不开摄像头：请在浏览器里允许使用摄像头后再试',4200);
+      return;
+    }
+    tryOn=true; spinWas=mv.autoRotate; mv.autoRotate=false; closeSheet();
+    document.body.classList.add('tryon','mode-move'); $('tryMode').textContent='移动模式'; $('tryMode').classList.add('on');
+    tx=ty=tr=0; ts=0.8; applyT();
+    toast('单指拖动位置 · 双指缩放和旋转 · 点“移动模式”切换成旋转查看',4200);
+  }
+  function exitTry(){
+    tryOn=false; document.body.classList.remove('tryon','mode-move');
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } cam.srcObject=null;
+    applyT(); mv.autoRotate=spinWas;
+  }
+  $('tryBtn').onclick=enterTry; $('tryExit').onclick=exitTry;
+  $('tryMode').onclick=()=>{
+    const mv_=document.body.classList.toggle('mode-move');
+    $('tryMode').textContent=mv_?'移动模式':'旋转模式'; $('tryMode').classList.toggle('on',mv_);
+  };
+  $('tryFlip').onclick=async()=>{ facing=facing==='user'?'environment':'user'; try{ await startCam(); }catch(e){ toast('切换摄像头失败'); } };
+  const pts=new Map(); let g0=null;
+  const ctr=a=>({x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}), dst=a=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y), ang=a=>Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x);
+  function initG(){ const a=[...pts.values()]; g0=a.length?{n:a.length,tx,ty,ts,tr,c:a.length>1?ctr(a):a[0],d:a.length>1?dst(a):1,a:a.length>1?ang(a):0}:null; }
+  gest.addEventListener('pointerdown',e=>{ try{gest.setPointerCapture(e.pointerId);}catch(_){} pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); initG(); });
+  gest.addEventListener('pointermove',e=>{
+    if(!pts.has(e.pointerId)||!g0) return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const a=[...pts.values()];
+    if(a.length===1){ tx=g0.tx+a[0].x-g0.c.x; ty=g0.ty+a[0].y-g0.c.y; }
+    else if(g0.n>=2){ const c=ctr(a); tx=g0.tx+c.x-g0.c.x; ty=g0.ty+c.y-g0.c.y; ts=Math.min(6,Math.max(0.2,g0.ts*dst(a)/g0.d)); tr=g0.tr+(ang(a)-g0.a); }
+    applyT();
+  });
+  const upG=e=>{ pts.delete(e.pointerId); initG(); };
+  gest.addEventListener('pointerup',upG); gest.addEventListener('pointercancel',upG);
+  gest.addEventListener('wheel',e=>{ e.preventDefault(); ts=Math.min(6,Math.max(0.2,ts*Math.exp(-e.deltaY/500))); applyT(); },{passive:false});
+  $('trySnap').onclick=async()=>{
+    try{
+      const W=innerWidth,H=innerHeight,k=Math.min(2,devicePixelRatio||1), cv=document.createElement('canvas'); cv.width=W*k; cv.height=H*k;
+      const c=cv.getContext('2d'); c.scale(k,k);
+      const vw=cam.videoWidth||W, vh=cam.videoHeight||H, s=Math.max(W/vw,H/vh);
+      c.save(); if(facing==='user'){ c.translate(W,0); c.scale(-1,1); } c.drawImage(cam,(W-vw*s)/2,(H-vh*s)/2,vw*s,vh*s); c.restore();
+      const blob=await mv.toBlob({mimeType:'image/png',idealAspect:false}); const img=await createImageBitmap(blob);
+      c.save(); c.translate(W/2+tx,H/2+ty); c.rotate(tr); c.scale(ts,ts); c.drawImage(img,-W/2,-H/2,W,H); c.restore();
+      const out=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.92));
+      const f=new File([out],'试戴.jpg',{type:'image/jpeg'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); return; }catch(e){ if(e&&e.name==='AbortError') return; } }
+      const a=document.createElement('a'); a.href=URL.createObjectURL(out); a.download='试戴.jpg'; document.body.appendChild(a); a.click(); a.remove(); toast('已保存试戴照片');
+    }catch(e){ toast('拍照失败，请重试'); }
+  };
+
+  /* ================= STL / OBJ → GLB ================= */
+  function packGlb(positions, normals, indices){
+    if(!positions.length || !indices.length) throw new Error('模型是空的');
+    // if dimensions look like millimeters, scale to meters
+    let max=0; for(let i=0;i<positions.length;i++) max=Math.max(max, Math.abs(positions[i]));
+    if(max>2){ const s=0.001; for(let i=0;i<positions.length;i++) positions[i]*=s; }
+    const pos=new Float32Array(positions);
+    const nrm=new Float32Array(normals);
+    const idx=indices.length>65535?new Uint32Array(indices):new Uint16Array(indices);
+    const pad=n=>(n+3)&~3;
+    const posOff=0, nrmOff=pad(pos.byteLength), idxOff=pad(nrmOff+nrm.byteLength);
+    const binLen=pad(idxOff+idx.byteLength);
+    const bin=new ArrayBuffer(binLen);
+    new Float32Array(bin, posOff, pos.length).set(pos);
+    new Float32Array(bin, nrmOff, nrm.length).set(nrm);
+    if(idx instanceof Uint32Array) new Uint32Array(bin, idxOff, idx.length).set(idx);
+    else new Uint16Array(bin, idxOff, idx.length).set(idx);
+    const json={
+      asset:{version:'2.0', generator:'jcd2viewer-local'},
+      scene:0, scenes:[{nodes:[0]}],
+      nodes:[{mesh:0, name:'Metal'}],
+      meshes:[{name:'Metal', primitives:[{attributes:{POSITION:0, NORMAL:1}, indices:2, material:0}]}],
+      materials:[{name:'Metal', pbrMetallicRoughness:{baseColorFactor:[0.9098,0.9098,0.9176,1], metallicFactor:1, roughnessFactor:0.1}}],
+      accessors:[
+        {bufferView:0, componentType:5126, count:pos.length/3, type:'VEC3', min:[0,0,0], max:[0,0,0]},
+        {bufferView:1, componentType:5126, count:nrm.length/3, type:'VEC3'},
+        {bufferView:2, componentType:idx instanceof Uint32Array?5125:5123, count:idx.length, type:'SCALAR'}
+      ],
+      bufferViews:[
+        {buffer:0, byteOffset:posOff, byteLength:pos.byteLength, target:34962},
+        {buffer:0, byteOffset:nrmOff, byteLength:nrm.byteLength, target:34962},
+        {buffer:0, byteOffset:idxOff, byteLength:idx.byteLength, target:34963}
+      ],
+      buffers:[{byteLength:binLen}]
+    };
+    // min/max with spread on large meshes is slow; compute properly
+    let min=[Infinity,Infinity,Infinity], maxv=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<pos.length;i+=3){
+      for(let k=0;k<3;k++){ const v=pos[i+k]; if(v<min[k])min[k]=v; if(v>maxv[k])maxv[k]=v; }
+    }
+    json.accessors[0].min=min; json.accessors[0].max=maxv;
+    let jsonStr=JSON.stringify(json);
+    const jsonPad=pad(jsonStr.length)-jsonStr.length;
+    jsonStr+=' '.repeat(jsonPad);
+    const jsonLen=jsonStr.length;
+    const total=12+8+jsonLen+8+binLen;
+    const out=new ArrayBuffer(total);
+    const w=new DataView(out);
+    const u8=new Uint8Array(out);
+    const enc=new TextEncoder();
+    w.setUint32(0,0x46546C67,true); w.setUint32(4,2,true); w.setUint32(8,total,true);
+    w.setUint32(12,jsonLen,true); w.setUint32(16,0x4E4F534A,true);
+    u8.set(enc.encode(jsonStr),20);
+    const binHeader=20+jsonLen;
+    w.setUint32(binHeader,binLen,true); w.setUint32(binHeader+4,0x004E4942,true);
+    u8.set(new Uint8Array(bin), binHeader+8);
+    return out;
+  }
+
+  function stlToGlb(buf){
+    const u8=new Uint8Array(buf);
+    const dv=new DataView(buf);
+    let positions=[], indices=[], isAscii=false;
+    if(buf.byteLength>=84){
+      const n=dv.getUint32(80,true);
+      const looksBinary=84+n*50===buf.byteLength || (n>0 && n<1e8 && 84+n*50<=buf.byteLength);
+      const head=new TextDecoder('latin1').decode(u8.subarray(0,5));
+      isAscii=head.toLowerCase()==='solid' && !looksBinary;
+    }
+    if(isAscii){
+      const text=new TextDecoder('utf-8',{fatal:false}).decode(u8);
+      const re=/vertex\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s+([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/g;
+      const verts=[]; let m;
+      while((m=re.exec(text))) verts.push(+m[1],+m[2],+m[3]);
+      if(verts.length<9 || verts.length%9) throw new Error('ASCII STL 不完整');
+      positions=verts;
+      for(let i=0;i<verts.length/3;i++) indices.push(i);
+    }else{
+      if(buf.byteLength<84) throw new Error('STL 太小');
+      const n=dv.getUint32(80,true);
+      if(84+n*50>buf.byteLength) throw new Error('二进制 STL 不完整');
+      positions=new Array(n*9); indices=new Array(n*3);
+      for(let i=0;i<n;i++){
+        const o=84+i*50+12;
+        for(let k=0;k<9;k++) positions[i*9+k]=dv.getFloat32(o+k*4,true);
+        indices[i*3]=i*3; indices[i*3+1]=i*3+1; indices[i*3+2]=i*3+2;
+      }
+    }
+    const normals=faceNormals(positions, indices);
+    return packGlb(positions, normals, indices);
+  }
+
+  function objToGlb(text){
+    const vs=[], vns=[], positions=[], normals=[], indices=[];
+    const lines=text.split(/\r?\n/);
+    for(let line of lines){
+      const c=line.indexOf('#'); if(c>=0) line=line.slice(0,c);
+      line=line.trim(); if(!line) continue;
+      const p=line.split(/\s+/); const tag=p[0];
+      if(tag==='v' && p.length>=4) vs.push([+p[1],+p[2],+p[3]]);
+      else if(tag==='vn' && p.length>=4) vns.push([+p[1],+p[2],+p[3]]);
+      else if(tag==='f' && p.length>=4){
+        const pts=p.slice(1).map(s=>{
+          const a=s.split('/');
+          const vi=parseInt(a[0],10); const vni=a[2]?parseInt(a[2],10):0;
+          return {vi:vi<0?vs.length+vi:vi-1, vni:vni?(vni<0?vns.length+vni:vni-1):-1};
+        });
+        for(let i=1;i<pts.length-1;i++){
+          const tri=[pts[0],pts[i],pts[i+1]];
+          for(const t of tri){
+            const v=vs[t.vi]; if(!v) throw new Error('OBJ 顶点索引无效');
+            positions.push(v[0],v[1],v[2]);
+            if(t.vni>=0 && vns[t.vni]){ const n=vns[t.vni]; normals.push(n[0],n[1],n[2]); }
+            else normals.push(0,0,0);
+            indices.push(indices.length);
+          }
+        }
+      }
+    }
+    if(!positions.length) throw new Error('OBJ 里没有面');
+    const need=normals.every((v,i)=>v===0);
+    const nrm=need?faceNormals(positions, indices):normals;
+    return packGlb(positions, nrm, indices);
+  }
+
+  function faceNormals(pos, idx){
+    const n=new Array(pos.length).fill(0);
+    for(let i=0;i<idx.length;i+=3){
+      const a=idx[i]*3,b=idx[i+1]*3,c=idx[i+2]*3;
+      const x1=pos[b]-pos[a], y1=pos[b+1]-pos[a+1], z1=pos[b+2]-pos[a+2];
+      const x2=pos[c]-pos[a], y2=pos[c+1]-pos[a+1], z2=pos[c+2]-pos[a+2];
+      let nx=y1*z2-z1*y2, ny=z1*x2-x1*z2, nz=x1*y2-y1*x2;
+      const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
+      n[a]+=nx; n[a+1]+=ny; n[a+2]+=nz;
+      n[b]+=nx; n[b+1]+=ny; n[b+2]+=nz;
+      n[c]+=nx; n[c+1]+=ny; n[c+2]+=nz;
+    }
+    for(let i=0;i<n.length;i+=3){
+      const l=Math.hypot(n[i],n[i+1],n[i+2])||1;
+      n[i]/=l; n[i+1]/=l; n[i+2]/=l;
+    }
+    return n;
+  }
+</script>
+</body>
+</html>
