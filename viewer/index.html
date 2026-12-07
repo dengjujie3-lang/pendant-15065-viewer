@@ -84,6 +84,8 @@
   body.tryon .side{top:calc(var(--sat) + 62px)}
   .ib.on{background:rgba(232,201,146,.28);border-color:var(--gold);color:var(--ink)}
   html.bg-pearl .ib.on{background:rgba(232,201,146,.40);color:#2c2824}
+  body.fs .top,body.fs #info,body.fs .tabs,body.fs #sheet,body.fs #hint,body.fs #bgSwitch,body.fs #tryBtn,body.fs #editor{display:none!important}
+  body.fs .side{top:calc(var(--sat) + 12px)}
   #hint{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + 92px);text-align:center;font-size:12px;color:var(--soft);pointer-events:none;z-index:4;display:none;transition:opacity .6s}
   body.has-model #hint{display:block}
   body.tryon #hint{display:none}
@@ -155,7 +157,7 @@
 <video id="cam" playsinline muted autoplay></video>
 <div id="stage"><model-viewer id="mv" camera-orbit="0deg 78deg 120%" max-camera-orbit="auto auto 180%" camera-controls touch-action="none" interaction-prompt="none"
   environment-image="neutral" exposure="1.20" shadow-intensity="0" tone-mapping="commerce"
-  auto-rotate auto-rotate-delay="2500" rotation-per-second="14deg" interpolation-decay="120" alt="3D 模型"></model-viewer></div>
+  auto-rotate-delay="2500" rotation-per-second="14deg" interpolation-decay="120" alt="3D 模型"></model-viewer></div>
 <div id="gest"></div>
 
 <header class="top"><button class="back" id="back" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><h1>《缔造珠宝》</h1></header>
@@ -176,6 +178,8 @@
   <button class="ib tryonly on" id="tryMode" type="button">移动模式</button>
   <button class="ib tryonly" id="tryFlip" type="button">翻转镜头</button>
   <button class="ib tryonly" id="trySnap" type="button">拍照</button>
+  <button class="ib notry" id="spinBtn" type="button" aria-pressed="false">自动旋转</button>
+  <button class="ib" id="fsBtn" type="button" aria-pressed="false">全屏</button>
   <button class="ib" id="reset" type="button">复位视角</button>
   <label class="ib notry" for="f" id="pick2">换文件</label>
 </div>
@@ -784,6 +788,7 @@
   }
   function closeModel(){
     if(tryOn) exitTry();
+    if(typeof isFs==='function'&&isFs()) exitFs();
     closeSheet(); $('editor').classList.remove('show');
     document.body.classList.remove('has-model');
     mv.removeAttribute('src'); if(url){ URL.revokeObjectURL(url); url=null; }
@@ -792,6 +797,7 @@
   mv.addEventListener('load',()=>{
     drop.classList.add('hidden');
     document.body.classList.add('has-model');
+    if(typeof applySpin==='function') applySpin(spinOn,false);
     $('hint').style.opacity=1;
     applyDiamond();
     applyColoredStones();
@@ -831,6 +837,7 @@
 
   /* ================= 返回 ================= */
   $('back').onclick=()=>{
+    if(isFs()){ exitFs(); return; }
     if($('editor').classList.contains('show')){ $('editor').classList.remove('show'); return; }
     if(sheetKind){ closeSheet(); return; }
     if(tryOn){ exitTry(); return; }
@@ -839,8 +846,46 @@
   };
 
   /* ================= 试戴（摄像头当背景，模型可拖动 / 缩放 / 旋转） ================= */
-  let tryOn=false, stream=null, facing='environment', tx=0,ty=0,ts=0.8,tr=0, spinWas=true;
+  let tryOn=false, stream=null, facing='environment', tx=0,ty=0,ts=0.8,tr=0, spinWas=false;
   const stage=$('stage'), cam=$('cam'), gest=$('gest');
+  /* ================= 自动旋转 / 全屏 ================= */
+  let spinOn=false;
+  try{ spinOn=localStorage.getItem('jcdv:spin')==='1'; }catch(e){}
+  function applySpin(on,save){
+    spinOn=!!on;
+    if(!tryOn) mv.autoRotate=spinOn;
+    const b=$('spinBtn');
+    b.classList.toggle('on',spinOn);
+    b.setAttribute('aria-pressed',spinOn?'true':'false');
+    if(save!==false) try{ localStorage.setItem('jcdv:spin',spinOn?'1':'0'); }catch(e){}
+  }
+  applySpin(spinOn,false);
+  $('spinBtn').onclick=()=>applySpin(!spinOn,true);
+  function nativeFsEl(){ return document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement||null; }
+  function isFs(){ return !!(nativeFsEl()||document.body.classList.contains('fs')); }
+  function syncFsBtn(){
+    const on=isFs(), b=$('fsBtn');
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-pressed',on?'true':'false');
+    b.textContent=on?'退出全屏':'全屏';
+  }
+  async function enterFs(){
+    const el=document.documentElement;
+    const req=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen;
+    if(req){ try{ const p=req.call(el); if(p&&p.then) await p; }catch(e){} }
+    document.body.classList.add('fs');
+    syncFsBtn();
+  }
+  async function exitFs(){
+    const ex=document.exitFullscreen||document.webkitExitFullscreen||document.webkitCancelFullScreen;
+    if(nativeFsEl()&&ex){ try{ const p=ex.call(document); if(p&&p.then) await p; }catch(e){} }
+    document.body.classList.remove('fs');
+    syncFsBtn();
+  }
+  $('fsBtn').onclick=()=>{ isFs()?exitFs():enterFs(); };
+  function onFsChange(){ if(nativeFsEl()) document.body.classList.add('fs'); else document.body.classList.remove('fs'); syncFsBtn(); }
+  document.addEventListener('fullscreenchange',onFsChange);
+  document.addEventListener('webkitfullscreenchange',onFsChange);
   function applyT(){ stage.style.transform=tryOn?'translate('+tx+'px,'+ty+'px) rotate('+tr+'rad) scale('+ts+')':''; }
   async function startCam(){
     if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; }
