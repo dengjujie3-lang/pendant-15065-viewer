@@ -339,89 +339,8 @@
     }catch(e){}
     return out;
   }
-  /* ================= 真钻石质感（非玻璃） =================
-     旧做法：transmission 0.7 把钻石当“透明玻璃”——只折射一次，看到的是背后的爪镶/金属，加上平滑法线和彩虹膜，结果又灰又像玻璃珠。
-     新做法：关掉 transmission，改为「刻面法线 + 台面内部全反射(两次) + 色散(RGB 折射率略有差别) + 高反差摄影棚光」：
-       - 每个刻面是平的（flatShading / dFdx·dFdy 刻面法线），相邻刻面在“亮白”和“深黑”之间跳变
-       - 光线进钻后在伪亭部刻面里连续反射两次再射出，射向哪个灯由刻面决定 => 闪烁(brilliance)
-       - R/G/B 用略不同的折射率 => 亮点边缘带一点点火彩(fire)，不是满屏彩虹
-       - 菲涅尔把表面反射叠在外面，台面和冠部刻面有白色高光
-       - 不透射 => 手机省电版也不用多画一遍（和 lite 兼容） */
-  const DIA_VERT_DECL='varying vec3 vDiaObj; varying vec3 vDiaR0; varying vec3 vDiaR1; varying vec3 vDiaR2;\n';
-  const DIA_FRAG_DECL=
-'varying vec3 vDiaObj; varying vec3 vDiaR0; varying vec3 vDiaR1; varying vec3 vDiaR2;\n'+
-'vec3 jcdL(vec3 d, vec3 L, float k, float a, vec3 c){ return c*(a*pow(max(dot(d,normalize(L)),0.0),k)); }\n'+
-'vec3 jcdEnv(vec3 d){\n'+   // 摄影棚：近黑底 + 几块大软箱 + 几颗亮点灯（世界坐标）；只有“很亮”和“很暗”，没有灰蒙蒙的中间调
-'  vec3 c=mix(vec3(0.004,0.005,0.008),vec3(0.05,0.055,0.07),smoothstep(-0.4,1.0,d.y));\n'+
-'  c+=jcdL(d,vec3(0.0,1.0,0.2),3.0,1.5,vec3(1.0));\n'+
-'  c+=jcdL(d,vec3(-0.75,0.45,0.55),22.0,5.0,vec3(1.0,0.97,0.92));\n'+
-'  c+=jcdL(d,vec3(0.80,0.25,0.50),30.0,5.5,vec3(0.93,0.96,1.0));\n'+
-'  c+=jcdL(d,vec3(0.10,0.35,-0.90),16.0,4.2,vec3(1.0));\n'+
-'  c+=jcdL(d,vec3(-0.60,0.15,-0.70),40.0,4.8,vec3(1.0,0.98,0.94));\n'+
-'  c+=jcdL(d,vec3(0.30,0.95,0.30),260.0,30.0,vec3(1.0));\n'+
-'  c+=jcdL(d,vec3(-0.50,0.30,0.85),220.0,28.0,vec3(1.0));\n'+
-'  c+=jcdL(d,vec3(0.65,0.65,-0.40),240.0,26.0,vec3(1.0));\n'+
-'  c+=jcdL(d,vec3(-0.85,0.55,-0.10),200.0,24.0,vec3(1.0));\n'+
-'  c+=jcdL(d,vec3(0.05,-0.15,1.0),150.0,12.0,vec3(1.0));\n'+
-'  c+=jcdL(d,vec3(0.45,0.40,0.80),380.0,14.0,vec3(1.0,0.50,0.22));\n'+
-'  c+=jcdL(d,vec3(-0.20,0.80,0.55),380.0,14.0,vec3(0.30,0.55,1.0));\n'+
-'  c+=jcdL(d,vec3(0.90,0.10,-0.30),340.0,12.0,vec3(1.0,0.35,0.70));\n'+
-'  c+=jcdL(d,vec3(-0.35,0.10,0.95),340.0,12.0,vec3(0.35,1.0,0.60));\n'+
-'  return c;\n'+
-'}\n'+
-'vec3 jcdSeed(vec3 n,float s){ return normalize(vec3(sin(dot(n,vec3(12.9,78.2,37.7))*s),sin(dot(n,vec3(39.3,11.1,83.2))*s+1.7),sin(dot(n,vec3(73.1,17.7,29.3))*s+3.1))+vec3(1e-4)); }\n'+
-'vec3 jcdPath(vec3 I, vec3 N, float ior, vec3 s1, vec3 s2){\n'+  // 世界坐标：入射→折射→亭部反射×2→(必要时)冠部再反射→折射射出
-'  vec3 T=refract(I,N,1.0/ior);\n'+
-'  vec3 B1=normalize(-N*0.60+s1);\n'+
-'  vec3 R1=reflect(T,B1);\n'+
-'  vec3 B2=normalize(-N*0.35+s2);\n'+
-'  vec3 R2=reflect(R1,B2);\n'+
-'  float c=dot(R2,N);\n'+
-'  if(c<0.0){ R2=reflect(R2,N); c=-c; }\n'+
-'  vec3 tg=R2-c*N;\n'+
-'  return normalize(tg*(ior*0.70)+N*c);\n'+   // 射出时折射把光线“掰开”
-'}\n';
-  const DIA_FRAG_MAIN=
-'{\n'+
-'  vec3 Nw=normalize(inverseTransformDirection(normal,viewMatrix));\n'+
-'  vec3 Iw=normalize(inverseTransformDirection(-normalize(vViewPosition),viewMatrix));\n'+   // 相机→表面
-'  vec3 fo=normalize(cross(dFdx(vDiaObj),dFdy(vDiaObj))+vec3(1e-9));\n'+                      // 物体坐标刻面法线 = 刻面指纹（随模型旋转不变）
-'  vec3 f1=jcdSeed(fo,3.1), f2=jcdSeed(fo,5.3);\n'+
-'  vec3 s1=vec3(dot(vDiaR0,f1),dot(vDiaR1,f1),dot(vDiaR2,f1));\n'+
-'  vec3 s2=vec3(dot(vDiaR0,f2),dot(vDiaR1,f2),dot(vDiaR2,f2));\n'+
-'  float cs=clamp(dot(-Iw,Nw),0.0,1.0);\n'+
-'  float F=0.172+0.828*pow(1.0-cs,5.0);\n'+
-'  vec3 outer=jcdEnv(reflect(Iw,Nw));\n'+
-'  vec3 inner=vec3(jcdEnv(jcdPath(Iw,Nw,2.350,s1,s2)).r,jcdEnv(jcdPath(Iw,Nw,2.417,s1,s2)).g,jcdEnv(jcdPath(Iw,Nw,2.540,s1,s2)).b);\n'+
-'  vec3 tint=diffuseColor.rgb;\n'+
-'  vec3 col=inner*tint*(1.0-F)*0.95+outer*F*(0.6+0.4*tint);\n'+
-'  col=col*(0.85+0.55*col/(1.0+col));\n'+   // 轻微拉开对比（亮的更亮，暗的保持深）
-'  outgoingLight=col;\n'+
-'  diffuseColor.a=1.0;\n'+
-'}\n';
-  function diamondize(tm){
-    if(!tm||!tm.isMeshPhysicalMaterial) return;
-    const u=tm.userData||(tm.userData={});
-    tm.transmission=0; tm.dispersion=0; tm.iridescence=0; tm.clearcoat=0; tm.thickness=0;
-    tm.transparent=false; tm.opacity=1; tm.depthWrite=true; tm.metalness=0; tm.roughness=0.02;
-    tm.flatShading=true;
-    if(!u.jcdDia){
-      u.jcdDia=true;
-      tm.onBeforeCompile=function(sh){
-        sh.vertexShader=DIA_VERT_DECL+sh.vertexShader.replace('#include <begin_vertex>',
-          '#include <begin_vertex>\nvDiaObj=position*1000.0; vDiaR0=vec3(modelMatrix[0][0],modelMatrix[1][0],modelMatrix[2][0]); vDiaR1=vec3(modelMatrix[0][1],modelMatrix[1][1],modelMatrix[2][1]); vDiaR2=vec3(modelMatrix[0][2],modelMatrix[1][2],modelMatrix[2][2]);');
-        sh.fragmentShader=DIA_FRAG_DECL+sh.fragmentShader.replace('#include <opaque_fragment>',DIA_FRAG_MAIN+'#include <opaque_fragment>');
-      };
-      tm.customProgramCacheKey=function(){ return 'jcdDia3'; };
-    }
-    tm.needsUpdate=true;
-  }
-  function undiamondize(tm){
-    const u=tm&&tm.userData; if(!u||!u.jcdDia) return;
-    u.jcdDia=false; delete tm.onBeforeCompile; delete tm.customProgramCacheKey; tm.flatShading=false; tm.needsUpdate=true;
-  }
   const DIAMOND={
-    roughness:0.012, ior:2.42, transmission:0, thickness:0.002,
+    roughness:0.012, ior:2.42, transmission:0.48, thickness:0.002,
     attenuation:0.05, specularColor:[2,2,2],
     iridescence:0.45, iridescenceIor:2.42, iriMin:200, iriMax:400,
     dispersion:0.5, emissive:[0.05,0.05,0.06]
@@ -451,11 +370,10 @@
       for(const tm of threePhysical(m)){
         tm.dispersion=DIAMOND.dispersion;
         tm.ior=DIAMOND.ior;
-        tm.transmission=0;
+        tm.transmission=DIAMOND.transmission;
         if(!(tm.thickness>0)) tm.thickness=DIAMOND.thickness;
         tm.roughness=DIAMOND.roughness;
         tm.metalness=0;
-        diamondize(tm);   // 真钻石着色器（不再用透射玻璃）
         tm.needsUpdate=true;
       }
     }
@@ -494,7 +412,7 @@
   // linear-ish factors straight onto the three.js material (so no extra libraries are needed)
   const STONES={
     diamond:{label:'钻石',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff,#dfe8ff 45%,#b9c6ee)',
-      p:{diamond:true,color:'#ffffff',roughness:0.012,ior:2.42,transmission:0,thickness:0.002,attenuationColor:'#ffffff',attenuationDistance:0.05,specularColor:[2,2,2],iridescence:0.45,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,emissive:[0.05,0.05,0.06]}},
+      p:{color:'#ffffff',roughness:0.012,ior:2.42,transmission:0.48,thickness:0.002,attenuationColor:'#ffffff',attenuationDistance:0.05,specularColor:[2,2,2],iridescence:0.45,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,emissive:[0.05,0.05,0.06]}},
     ice:{label:'冰种翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#f2fff6,#bfe6cb 50%,#8fc7a2)',
       p:{color:'#c9ead3',roughness:0.07,ior:1.66,transmission:0.40,thickness:0.006,attenuationColor:'#a8dcb6',attenuationDistance:0.012,clearcoat:0.7,clearcoatRoughness:0.05,sheen:0.2}},
     yang:{label:'阳绿翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#9cf29d,#1fae3e 55%,#0b6f26)',
@@ -508,9 +426,9 @@
     emerald:{label:'祖母绿',sg:2.72,css:'radial-gradient(circle at 35% 30%,#8ff0c0,#0b8a52 55%,#04502b)',
       p:{color:'#0b8a52',roughness:0.03,ior:1.58,transmission:0.28,thickness:0.003,attenuationColor:'#087a46',attenuationDistance:0.002,clearcoat:0.4}},
     pink:{label:'粉钻',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#ffe0ef,#ff93c6 55%,#d4508f)',
-      p:{diamond:true,color:'#ffb3d6',roughness:0.012,ior:2.42,transmission:0,thickness:0.002,attenuationColor:'#ff8fc4',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.5,1.7]}},
+      p:{color:'#ff9acb',roughness:0.012,ior:2.42,transmission:0.38,thickness:0.002,attenuationColor:'#ff8fc4',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.5,1.7]}},
     yellow:{label:'黄钻',sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff3b0,#ffd23a 55%,#d19b00)',
-      p:{diamond:true,color:'#ffd95a',roughness:0.012,ior:2.42,transmission:0,thickness:0.002,attenuationColor:'#ffcb1f',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.7,1.2]}},
+      p:{color:'#ffd43b',roughness:0.012,ior:2.42,transmission:0.38,thickness:0.002,attenuationColor:'#ffcb1f',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.7,1.2]}},
     pearl:{label:'珍珠',sg:2.70, css:'radial-gradient(circle at 32% 28%,#fffdf8,#f3e4d6 48%,#e8cfc4)',
       p:{color:'#f4e8dc',roughness:0.28,ior:1.53,transmission:0,thickness:0.004,clearcoat:0.35,clearcoatRoughness:0.22,sheen:0.7,sheenRoughness:0.3,sheenColor:[1,0.86,0.82],iridescence:0.22,iridescenceIOR:1.8,iridescenceThicknessRange:[250,500],specularColor:[1,0.95,0.92]}},
     amber:{label:'蜜蜡',sg:1.08, css:'radial-gradient(circle at 32% 28%,#ffe08a,#e09a28 52%,#b86a10)',
@@ -526,7 +444,6 @@
     for(const k of SNAP_KEYS) if(k in tm) s[k]=tm[k];
     for(const k of SNAP_COLORS) if(tm[k]&&tm[k].clone) s[k]=tm[k].clone();
     if(tm.iridescenceThicknessRange) s.iridescenceThicknessRange=tm.iridescenceThicknessRange.slice();
-    s.dia=!!(tm.userData&&tm.userData.jcdDia);
     origStone.set(tm,s);
   }
   function restoreStone(tm){
@@ -534,13 +451,11 @@
     for(const k of SNAP_KEYS) if(k in s) tm[k]=s[k];
     for(const k of SNAP_COLORS) if(s[k]&&tm[k]) tm[k].copy(s[k]);
     if(s.iridescenceThicknessRange) tm.iridescenceThicknessRange=s.iridescenceThicknessRange.slice();
-    if(s.dia) diamondize(tm); else undiamondize(tm);
     tm.needsUpdate=true;
   }
   function paintStone(tm,spec){
     const phys=!!tm.isMeshPhysicalMaterial;
     const all=Object.assign({},STONE_BASE,spec);
-    const dia=!!all.diamond; delete all.diamond;
     for(const k of Object.keys(all)){
       const v=all[k];
       if(SNAP_COLORS.includes(k)){
@@ -549,7 +464,6 @@
       }else if(k==='iridescenceThicknessRange'){ tm[k]=v.slice(); }
       else if(k in tm || phys){ try{ tm[k]=v; }catch(e){} }
     }
-    if(dia) diamondize(tm); else undiamondize(tm);
     tm.needsUpdate=true;
   }
   let mainSel=null;           // null = keep the file's own look
