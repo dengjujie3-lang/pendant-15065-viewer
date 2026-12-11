@@ -340,9 +340,9 @@
     return out;
   }
   const DIAMOND={
-    roughness:0.012, ior:2.42, transmission:0.48, thickness:0.002,
+    roughness:0.012, ior:2.42, transmission:0.58, thickness:0.002,
     attenuation:0.05, specularColor:[2,2,2],
-    iridescence:0.45, iridescenceIor:2.42, iriMin:200, iriMax:400,
+    iridescence:0.15, iridescenceIor:2.42, iriMin:200, iriMax:400,
     dispersion:0.5, emissive:[0.05,0.05,0.06]
   };
   function applyDiamond(){
@@ -412,7 +412,7 @@
   // linear-ish factors straight onto the three.js material (so no extra libraries are needed)
   const STONES={
     diamond:{label:'钻石',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff,#dfe8ff 45%,#b9c6ee)',
-      p:{color:'#ffffff',roughness:0.012,ior:2.42,transmission:0.48,thickness:0.002,attenuationColor:'#ffffff',attenuationDistance:0.05,specularColor:[2,2,2],iridescence:0.45,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,emissive:[0.05,0.05,0.06]}},
+      p:{color:'#ffffff',roughness:0.012,ior:2.42,transmission:0.58,thickness:0.002,attenuationColor:'#ffffff',attenuationDistance:0.05,specularColor:[2,2,2],iridescence:0.15,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,emissive:[0.05,0.05,0.06]}},
     ice:{label:'冰种翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#f2fff6,#bfe6cb 50%,#8fc7a2)',
       p:{color:'#c9ead3',roughness:0.07,ior:1.66,transmission:0.40,thickness:0.006,attenuationColor:'#a8dcb6',attenuationDistance:0.012,clearcoat:0.7,clearcoatRoughness:0.05,sheen:0.2}},
     yang:{label:'阳绿翡翠',sg:3.33, css:'radial-gradient(circle at 35% 30%,#9cf29d,#1fae3e 55%,#0b6f26)',
@@ -426,9 +426,9 @@
     emerald:{label:'祖母绿',sg:2.72,css:'radial-gradient(circle at 35% 30%,#8ff0c0,#0b8a52 55%,#04502b)',
       p:{color:'#0b8a52',roughness:0.03,ior:1.58,transmission:0.28,thickness:0.003,attenuationColor:'#087a46',attenuationDistance:0.002,clearcoat:0.4}},
     pink:{label:'粉钻',  sg:3.52, css:'radial-gradient(circle at 35% 30%,#ffe0ef,#ff93c6 55%,#d4508f)',
-      p:{color:'#ff9acb',roughness:0.012,ior:2.42,transmission:0.38,thickness:0.002,attenuationColor:'#ff8fc4',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.5,1.7]}},
+      p:{color:'#ff9acb',roughness:0.012,ior:2.42,transmission:0.46,thickness:0.002,attenuationColor:'#ff8fc4',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.5,1.7]}},
     yellow:{label:'黄钻',sg:3.52, css:'radial-gradient(circle at 35% 30%,#fff3b0,#ffd23a 55%,#d19b00)',
-      p:{color:'#ffd43b',roughness:0.012,ior:2.42,transmission:0.38,thickness:0.002,attenuationColor:'#ffcb1f',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.7,1.2]}},
+      p:{color:'#ffd43b',roughness:0.012,ior:2.42,transmission:0.46,thickness:0.002,attenuationColor:'#ffcb1f',attenuationDistance:0.003,iridescence:0.3,iridescenceIOR:2.42,iridescenceThicknessRange:[200,400],dispersion:0.5,specularColor:[1.8,1.7,1.2]}},
     pearl:{label:'珍珠',sg:2.70, css:'radial-gradient(circle at 32% 28%,#fffdf8,#f3e4d6 48%,#e8cfc4)',
       p:{color:'#f4e8dc',roughness:0.28,ior:1.53,transmission:0,thickness:0.004,clearcoat:0.35,clearcoatRoughness:0.22,sheen:0.7,sheenRoughness:0.3,sheenColor:[1,0.86,0.82],iridescence:0.22,iridescenceIOR:1.8,iridescenceThicknessRange:[250,500],specularColor:[1,0.95,0.92]}},
     amber:{label:'蜜蜡',sg:1.08, css:'radial-gradient(circle at 32% 28%,#ffe08a,#e09a28 52%,#b86a10)',
